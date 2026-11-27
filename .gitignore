@@ -1,0 +1,8 @@
+node_modules
+dist
+server/data.db*
+server/uploads
+.claude
+.tmp-dbtest
+.env
+.env.*
