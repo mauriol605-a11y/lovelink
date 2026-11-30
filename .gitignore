@@ -6,3 +6,4 @@ server/uploads
 .tmp-dbtest
 .env
 .env.*
+!.env.example

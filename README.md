@@ -1,36 +1,65 @@
 # LoveLink
 
 Application de rencontres entre adultes (18+) pour le Bénin. Tout est gratuit pour le moment.
-React + Vite + React Router (site), Node + Express + SQLite (serveur).
+Site : React + Vite + React Router. Serveur : Node.js + Express + SQLite (`node:sqlite`, aucune base à installer).
 
-## Lancer
+## Prérequis
+Node.js **22.13 ou plus récent** (vérifier avec `node -v`).
+
+## Lancer en développement
     npm install
     npm run dev
-Ouvre http://localhost:5173 (l'API tourne sur le port 3001).
-En développement, 8 profils de démonstration répondent automatiquement (DEMO_BOTS=1). Ils utilisent des paysages, jamais de faux visages.
+Ouvre http://localhost:5173. L'API tourne sur le port 3001 (le site la contacte automatiquement).
+En développement, 8 profils de démonstration aiment en retour et répondent aux messages. Ils utilisent des paysages, jamais de faux visages.
+Si une erreur « Impossible de joindre le serveur » apparaît : c'est que l'API n'est pas lancée. Utilise `npm run dev` (et non `npm run web` seul), et vérifie qu'aucun ancien processus n'occupe les ports 3001 ou 5173.
 
-## Parcours
-1. `/` Bienvenue  →  2. `/presentation` (3 écrans, « Passer » ou « Commencer »)  →  3. `/connexion` ou `/inscription`
-4. `/profil/completer` (photo, date de naissance, genre, localisation, présentation, centres d'intérêt)  →  5. `/app/decouvrir`
-Dans l'appli : `/app/decouvrir`, `/app/matchs`, `/app/messages(/:id)`, `/app/profil`, `/app/profil/modifier`, `/app/favoris`, `/app/parametres`, `/app/securite`, `/app/aide`.
-Aussi : `/mot-de-passe-oublié`, `/reinitialiser`, `/conditions`, `/confidentialite`, `/credits`.
+## Configuration du backend (variables d'environnement)
+Copie `.env.example` en `.env` puis adapte (le fichier `.env` n'est jamais envoyé sur GitHub) :
 
-## Structure
-    server/db.js       base SQLite (users, user_photos, swipes, favorites, messages, blocks, reports, sessions, reset_tokens, support)
-    server/index.js    API (auth, profil en 2 temps, photos, découverte, swipe/undo, favoris, matchs, messages, blocage, signalement, support)
-    src/context.jsx    session (AuthProvider) et matchs/likes (DataProvider)
-    src/ui.jsx         logo, icônes, champs, boutons, brouillons de formulaire
-    src/pages/         une page par écran
+    Copy-Item .env.example .env        # PowerShell
+    cp .env.example .env               # macOS / Linux / Git Bash
+
+| Variable | Rôle | Par défaut |
+|---|---|---|
+| `PORT` | port de l'API | `3001` |
+| `NODE_ENV` | `development` ou `production` | `development` |
+| `DEMO_BOTS` | profils de démonstration (`1` oui, `0` non) | `1` en dév., `0` en prod. |
+| `DB_FILE` | chemin du fichier SQLite | `server/data.db` |
+
+## Vérifier que le backend fonctionne
+    npm run test:api
+Lance un serveur temporaire (port 3099, base à part) et exécute 76 vérifications : inscription, profil, découverte, likes, matchs, messages, favoris, blocage, signalement, photos, mot de passe, récupération par lien, sessions, suppression de compte. Il se nettoie tout seul et ne touche pas à ta vraie base.
 
 ## Mise en ligne
+    npm install
     npm run build
-    NODE_ENV=production PORT=3001 node server/index.js
-En production : profils de démo désactivés, cookie Secure (HTTPS obligatoire). À sauvegarder : server/data.db et server/uploads.
-Le lien « mot de passe oublié » est affiché à l'écran uniquement en développement : en production, il faut brancher un service d'e-mail.
+    npm start
+`npm start` active le mode production : profils de démo désactivés, cookie de session `Secure` (le site doit donc être servi en **HTTPS**), et le serveur sert lui-même le site compilé (`dist`).
+À sauvegarder régulièrement : `server/data.db` et le dossier `server/uploads` (photos des membres).
+Le lien « mot de passe oublié » n'est affiché à l'écran qu'en développement : en production, il faut brancher un service d'envoi d'e-mails.
 
-## Photos
-public/photos : vraies photographies libres de droits (Wikimedia Commons), aucune image générée par IA : silhouettes de couples (aucun visage reconnaissable), tissus wax, paysages du Bénin. Auteurs et licences dans credits.json, affichés sur /credits (CC BY et CC BY-SA : attribution obligatoire). Pour la mise en ligne, si vous voulez des visages, faites un shooting local avec autorisations signées des modèles.
-Les vrais membres envoient leurs propres photos.
+## Parcours et pages
+1. `/` Bienvenue → 2. `/presentation` (3 écrans) → 3. `/connexion` ou `/inscription` → 4. `/profil/completer` → 5. `/app/decouvrir`
+Dans l'appli : `/app/decouvrir`, `/app/matchs`, `/app/messages` (`/:id`), `/app/profil`, `/app/profil/modifier`, `/app/favoris`, `/app/parametres`, `/app/securite`, `/app/aide`.
+Aussi : `/mot-de-passe-oublie`, `/reinitialiser`, `/conditions`, `/confidentialite`, `/credits`.
+
+## Structure
+    server/index.js        API (auth, profil, photos, découverte, swipe, favoris, matchs, messages, sécurité, support)
+    server/db.js           base SQLite et migration automatique d'une ancienne base
+    server/smoke-test.mjs  test automatique de l'API
+    src/context.jsx        session (AuthProvider) et matchs/likes (DataProvider)
+    src/api.js             client d'API
+    src/ui.jsx, Select.jsx composants (logo, icônes, champs, menu déroulant)
+    src/pages/             une page par écran
+    public/photos          photos libres de droits (crédits dans credits.json)
 
 ## Identité visuelle
-Aubergine, or et crème, titres en Fraunces (serif chaleureux) et texte en Manrope, motif wax discret. Sur ordinateur, bienvenue, présentation, connexion, inscription et profil à compléter s'affichent en deux volets (photo / formulaire).
+Aubergine, or et crème. Titres en Fraunces, texte en Manrope, motif wax discret. Sur ordinateur, bienvenue, présentation, connexion, inscription et profil à compléter s'affichent en deux volets (photo / formulaire).
+
+## Photos
+Vraies photographies libres de droits (Wikimedia Commons), aucune image générée par IA : silhouettes de couples (aucun visage reconnaissable), tissus wax, paysages du Bénin.
+Auteurs et licences dans `public/photos/credits.json`, affichés sur `/credits` (CC BY et CC BY-SA : attribution obligatoire).
+Pour des visages, faire un shooting local avec autorisations signées des modèles.
+
+## Avant l'ouverture publique
+Vérification des profils (selfie), traitement des signalements (table `reports`), envoi d'e-mails pour la récupération du mot de passe, textes légaux relus par un juriste, conformité à la loi béninoise, hébergement en HTTPS.

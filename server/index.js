@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { db, hashPassword, checkPassword, seedDemos, ageFrom } from "./db.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const PROD = process.env.NODE_ENV === "production";
+const PROD = process.env.NODE_ENV === "production" || process.argv.includes("--prod");
 const PORT = process.env.PORT || 3001;
 // Les profils de démo répondent automatiquement. À désactiver en production : DEMO_BOTS=0
 const DEMO_BOTS = (process.env.DEMO_BOTS ?? (PROD ? "0" : "1")) === "1";
