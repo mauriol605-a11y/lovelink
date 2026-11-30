@@ -5,8 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://localhost:3001",
-      "/uploads": "http://localhost:3001",
+      "/api": { target: "http://localhost:3001", changeOrigin: false },
+      "/uploads": { target: "http://localhost:3001", changeOrigin: false },
     },
   },
 });

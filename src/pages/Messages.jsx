@@ -116,10 +116,10 @@ function Chat({ other }) {
 export default function Messages() {
   const { id } = useParams();
   const { matches } = useData();
-  const other = id ? matches.find((m) => m.id === Number(id)) : null;
+  const other = id ? matches.find((m) => m.id === id) : null;
   return (
     <section className={`msgs ${id ? "has-chat" : ""}`}>
-      <List activeId={id ? Number(id) : null} />
+      <List activeId={id || null} />
       <div className="msg-pane">
         {other ? <Chat key={other.id} other={other} /> : (
           <div className="pane-empty"><Icon n="chat" size={44} /><p>{id && matches.length ? "Cette conversation n'existe plus." : "Choisissez une conversation"}</p></div>

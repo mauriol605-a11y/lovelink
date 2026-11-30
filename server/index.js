@@ -1,18 +1,23 @@
 import express from "express";
-import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { db, hashPassword, checkPassword, seedDemos, ageFrom } from "./db.js";
+import {
+  connect, close, db, col, photoBucket, nextSeq, oid, sid, ObjectId,
+  hashPassword, checkPassword, sha256, ageFrom, dateYearsAgo,
+} from "./db.js";
+import { sendMail, emailEnabled } from "./mailer.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PROD = process.env.NODE_ENV === "production" || process.argv.includes("--prod");
 const PORT = process.env.PORT || 3001;
-// Les profils de démo répondent automatiquement. À désactiver en production : DEMO_BOTS=0
-const DEMO_BOTS = (process.env.DEMO_BOTS ?? (PROD ? "0" : "1")) === "1";
-const UPLOADS = path.join(here, "uploads");
-fs.mkdirSync(UPLOADS, { recursive: true });
-if (DEMO_BOTS) seedDemos();
+const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/+$/, "");
+const SITE = {
+  siteName: process.env.SITE_NAME || "LoveLink",
+  companyName: process.env.COMPANY_NAME || "",
+  contactEmail: process.env.CONTACT_EMAIL || "",
+};
 
 const VILLES = ["Cotonou", "Abomey-Calavi", "Porto-Novo", "Parakou", "Bohicon", "Ouidah", "Natitingou", "Autre"];
 const ENVIES = ["Du fun", "Du flirt", "Plus si affinités", "Discret"];
@@ -22,75 +27,124 @@ const DAY = 86400000;
 
 const app = express();
 app.disable("x-powered-by");
-app.set("trust proxy", 1);
+// Derrière un hébergeur (Render, Railway, Nginx…), l'adresse IP réelle vient de l'en-tête X-Forwarded-For
+app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : 1);
+
+// ───────── sécurité : en-têtes et vérification d'origine ─────────
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (PROD) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    res.setHeader("Content-Security-Policy",
+      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+  }
+  next();
+});
+// Requêtes qui modifient des données : l'origine doit être le site lui-même (protection CSRF en plus du cookie SameSite)
+app.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const origin = req.headers.origin;
+  if (origin) {
+    let host = "";
+    try { host = new URL(origin).host; } catch {}
+    // Adresses acceptées : celle de la requête (y compris derrière un proxy), PUBLIC_URL et ALLOWED_ORIGINS
+    const ok = new Set([req.headers.host, String(req.headers["x-forwarded-host"] || "").split(",")[0].trim()]);
+    try { if (PUBLIC_URL) ok.add(new URL(PUBLIC_URL).host); } catch {}
+    for (const o of (process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean)) { try { ok.add(new URL(o).host); } catch {} }
+    if (!host || !ok.has(host)) return res.status(403).json({ error: "Origine non autorisée." });
+  }
+  next();
+});
 app.use(express.json({ limit: "6mb" }));
-app.use("/uploads", express.static(UPLOADS, { maxAge: "7d" }));
 
 // ───────── utilitaires ─────────
 const err = (res, code, message) => res.status(code).json({ error: message });
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// Express 4 ne gère pas les erreurs des fonctions asynchrones : on les transmet au gestionnaire d'erreurs.
+const h = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
 function readCookie(req, name) {
   const m = (req.headers.cookie || "").split(";").map((c) => c.trim()).find((c) => c.startsWith(name + "="));
   return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
 }
-function setSession(res, userId, remember) {
+async function setSession(res, userId, remember) {
   const token = crypto.randomBytes(32).toString("hex");
   const life = remember ? 30 * DAY : DAY;
-  db.prepare("INSERT INTO sessions (token,user_id,expires_at) VALUES (?,?,?)").run(token, userId, Date.now() + life);
+  // Seule l'empreinte du jeton est enregistrée ; MongoDB supprime la session toute seule à l'échéance (index TTL).
+  await col.sessions.insertOne({ token_hash: sha256(token), user_id: userId, expires_at: Date.now() + life, expireAt: new Date(Date.now() + life) });
   // « Se souvenir de moi » : cookie de 30 jours ; sinon cookie de session (effacé à la fermeture du navigateur)
   res.setHeader("Set-Cookie", `ma_session=${token}; HttpOnly; SameSite=Lax; Path=/${remember ? `; Max-Age=${30 * 86400}` : ""}${PROD ? "; Secure" : ""}`);
 }
 
-const photosStmt = db.prepare("SELECT id, url FROM user_photos WHERE user_id = ? ORDER BY pos, id");
-const isOnline = (u) => (u.demo ? DEMO_BOTS : !!u.last_seen && Date.now() - u.last_seen < 2 * 60 * 1000);
-function parseInterests(u) { try { return JSON.parse(u.interests || "[]"); } catch { return []; } }
+// Limiteur simple en mémoire : bloque une action trop répétée (connexion, inscription, mot de passe oublié…)
+const buckets = new Map();
+function limited(bucket, key, max, windowMs) {
+  const k = bucket + "|" + key, now = Date.now();
+  const hits = (buckets.get(k) || []).filter((t) => now - t < windowMs);
+  if (hits.length >= max) { buckets.set(k, hits); return true; }
+  hits.push(now); buckets.set(k, hits);
+  return false;
+}
+setInterval(() => { const now = Date.now(); for (const [k, v] of buckets) if (!v.some((t) => now - t < 3600000)) buckets.delete(k); }, 600000).unref();
 
+const isOnline = (u) => !!u.last_seen && Date.now() - u.last_seen < 2 * 60 * 1000;
+const photosOf = (u) => (u.photos || []).map((p) => ({ id: sid(p.id), url: p.url }));
 function publicUser(u) {
-  const photos = photosStmt.all(u.id);
+  const ph = photosOf(u);
   return {
-    id: u.id, pseudo: u.pseudo, age: ageFrom(u.birth_date), genre: u.genre, ville: u.ville, quartier: u.quartier,
-    envie: u.envie, bio: u.bio, interests: parseInterests(u), photos, photo: photos[0]?.url ?? null,
-    online: isOnline(u), last_seen: u.last_seen, demo: !!u.demo,
+    id: sid(u._id), pseudo: u.pseudo, age: ageFrom(u.birth_date), genre: u.genre, ville: u.ville, quartier: u.quartier,
+    envie: u.envie, bio: u.bio, interests: u.interests || [], photos: ph, photo: ph[0]?.url ?? null,
+    online: isOnline(u), last_seen: u.last_seen ?? null,
   };
 }
-function privateUser(u) {
-  return {
-    ...publicUser(u), nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
-    age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done,
-  };
-}
+const privateUser = (u) => ({
+  ...publicUser(u), nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
+  age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done,
+});
 
-function auth(req, res, next) {
+const auth = h(async (req, res, next) => {
   const token = readCookie(req, "ma_session");
   if (!token) return err(res, 401, "Connecte-toi pour continuer.");
-  const row = db.prepare("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > ?").get(token, Date.now());
-  if (!row) return err(res, 401, "Ta session a expiré. Reconnecte-toi.");
-  if (!row.last_seen || Date.now() - row.last_seen > 30000) db.prepare("UPDATE users SET last_seen=? WHERE id=?").run(Date.now(), row.id);
-  req.user = row;
-  req.token = token;
+  const hash = sha256(token);
+  const s = await col.sessions.findOne({ token_hash: hash, expires_at: { $gt: Date.now() } });
+  const user = s && (await col.users.findOne({ _id: s.user_id }));
+  if (!user) return err(res, 401, "Ta session a expiré. Reconnecte-toi.");
+  if (!user.last_seen || Date.now() - user.last_seen > 30000) col.users.updateOne({ _id: user._id }, { $set: { last_seen: Date.now() } }).catch(() => {});
+  req.user = user;
+  req.token = hash;
   next();
-}
+});
 // Les routes de l'appli (découverte, messages…) exigent un profil terminé
 function ready(req, res, next) {
   if (!req.user.profile_done) return err(res, 403, "Complète ton profil pour continuer.");
   next();
 }
+const idParam = (req, res) => {
+  const id = oid(req.params.id);
+  if (!id) err(res, 404, "Profil introuvable.");
+  return id;
+};
 
-const tries = new Map();
-function tooMany(key) {
-  const now = Date.now();
-  const t = (tries.get(key) || []).filter((x) => now - x < 10 * 60 * 1000);
-  tries.set(key, t);
-  return t.length >= 10;
+const matched = async (a, b) =>
+  (await col.swipes.countDocuments({ kind: "like", $or: [{ from_id: a, to_id: b }, { from_id: b, to_id: a }] })) === 2;
+const blocked = async (a, b) => !!(await col.blocks.findOne({ $or: [{ from_id: a, to_id: b }, { from_id: b, to_id: a }] }));
+// Identifiants des membres bloqués par moi ou qui m'ont bloqué
+async function blockedIds(me) {
+  const rows = await col.blocks.find({ $or: [{ from_id: me }, { to_id: me }] }).toArray();
+  return rows.map((r) => (r.from_id.equals(me) ? r.to_id : r.from_id));
 }
-const swiped = (a, b) => db.prepare("SELECT kind FROM swipes WHERE from_id=? AND to_id=?").get(a, b)?.kind === "like";
-const matched = (a, b) => swiped(a, b) && swiped(b, a);
-const blocked = (a, b) => !!db.prepare("SELECT 1 FROM blocks WHERE (from_id=? AND to_id=?) OR (from_id=? AND to_id=?)").get(a, b, b, a);
+
+// ───────── configuration publique ─────────
+app.get("/api/config", (_req, res) => res.json({ ...SITE, emailEnabled: emailEnabled() }));
 
 // ───────── authentification ─────────
-app.post("/api/auth/register", (req, res) => {
+app.post("/api/auth/register", h(async (req, res) => {
+  if (limited("register", req.ip, 20, 3600000)) return err(res, 429, "Trop d'inscriptions depuis cette connexion. Réessaie plus tard.");
   const b = req.body || {};
   const nom = clean(b.nom, 60);
   const email = clean(b.email, 120).toLowerCase();
@@ -98,62 +152,74 @@ app.post("/api/auth/register", (req, res) => {
   if (!EMAIL.test(email)) return err(res, 400, "Cette adresse e-mail n'a pas l'air correcte.");
   if (String(b.password || "").length < 8) return err(res, 400, "Le mot de passe doit faire au moins 8 caractères.");
   if (b.majeur !== true) return err(res, 400, "Tu dois confirmer avoir 18 ans ou plus.");
-  if (db.prepare("SELECT 1 FROM users WHERE email = ?").get(email)) return err(res, 409, "Un compte existe déjà avec cet e-mail. Connecte-toi plutôt.");
   const { salt, hash } = hashPassword(String(b.password));
-  const pseudo = nom.split(/\s+/)[0].slice(0, 20);
-  const r = db.prepare("INSERT INTO users (email,pass_salt,pass_hash,nom,pseudo,created_at,last_seen) VALUES (?,?,?,?,?,?,?)")
-    .run(email, salt, hash, nom, pseudo, Date.now(), Date.now());
-  setSession(res, Number(r.lastInsertRowid), true);
-  res.status(201).json({ user: privateUser(db.prepare("SELECT * FROM users WHERE id=?").get(r.lastInsertRowid)) });
-});
-
-app.post("/api/auth/login", (req, res) => {
-  const email = clean(req.body?.email, 120).toLowerCase();
-  const key = req.ip + "|" + email;
-  if (tooMany(key)) return err(res, 429, "Trop d'essais. Attends quelques minutes avant de réessayer.");
-  const u = db.prepare("SELECT * FROM users WHERE email = ? AND demo = 0").get(email);
-  if (!u || !checkPassword(String(req.body?.password || ""), u.pass_salt, u.pass_hash)) {
-    tries.get(key).push(Date.now());
-    return err(res, 401, "E-mail ou mot de passe incorrect.");
+  const now = Date.now();
+  const doc = {
+    email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null,
+    genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt", bio: "", interests: [], photos: [],
+    age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now,
+  };
+  try {
+    const r = await col.users.insertOne(doc);
+    doc._id = r.insertedId;
+  } catch (e) {
+    if (e.code === 11000) return err(res, 409, "Un compte existe déjà avec cet e-mail. Connecte-toi plutôt.");
+    throw e;
   }
-  setSession(res, u.id, req.body?.remember === true);
-  res.json({ user: privateUser(u) });
-});
+  await setSession(res, doc._id, true);
+  res.status(201).json({ user: privateUser(doc) });
+}));
 
-app.post("/api/auth/logout", auth, (req, res) => {
-  db.prepare("DELETE FROM sessions WHERE token = ?").run(req.token);
+app.post("/api/auth/login", h(async (req, res) => {
+  const email = clean(req.body?.email, 120).toLowerCase();
+  if (limited("login", req.ip + "|" + email, 10, 600000)) return err(res, 429, "Trop d'essais. Attends quelques minutes avant de réessayer.");
+  const u = await col.users.findOne({ email });
+  if (!u || !checkPassword(String(req.body?.password || ""), u.pass_salt, u.pass_hash)) return err(res, 401, "E-mail ou mot de passe incorrect.");
+  await setSession(res, u._id, req.body?.remember === true);
+  res.json({ user: privateUser(u) });
+}));
+
+app.post("/api/auth/logout", auth, h(async (req, res) => {
+  await col.sessions.deleteOne({ token_hash: req.token });
   res.setHeader("Set-Cookie", "ma_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
   res.json({ ok: true });
-});
+}));
 
-// Mot de passe oublié. Sans service d'e-mail, le lien est renvoyé uniquement en développement.
-app.post("/api/auth/forgot", (req, res) => {
+// Mot de passe oublié : un lien valable 1 heure est envoyé par e-mail. La réponse est toujours la même (on ne révèle pas si le compte existe).
+app.post("/api/auth/forgot", h(async (req, res) => {
   const email = clean(req.body?.email, 120).toLowerCase();
   if (!EMAIL.test(email)) return err(res, 400, "Cette adresse e-mail n'a pas l'air correcte.");
-  const u = db.prepare("SELECT id FROM users WHERE email = ? AND demo = 0").get(email);
-  let dev_link;
+  if (limited("forgot", req.ip, 10, 3600000) || limited("forgot-mail", email, 3, 3600000)) return err(res, 429, "Trop de demandes. Réessaie dans une heure.");
+  const u = await col.users.findOne({ email });
   if (u) {
     const token = crypto.randomBytes(32).toString("hex");
-    db.prepare("INSERT INTO reset_tokens (token_hash,user_id,expires_at) VALUES (?,?,?)")
-      .run(crypto.createHash("sha256").update(token).digest("hex"), u.id, Date.now() + 60 * 60 * 1000);
-    const link = `${req.headers.origin || "http://localhost:5173"}/reinitialiser?token=${token}`;
-    console.log(`[mot de passe oublié] lien pour ${email} : ${link}`);
-    if (!PROD) dev_link = link;
+    await col.reset_tokens.insertOne({ token_hash: sha256(token), user_id: u._id, expires_at: Date.now() + 3600000, expireAt: new Date(Date.now() + 3600000) });
+    const base = PUBLIC_URL || (PROD ? "" : req.headers.origin || "http://localhost:5173");
+    const link = `${base}/reinitialiser?token=${token}`;
+    try {
+      await sendMail({
+        to: email,
+        subject: `${SITE.siteName} : réinitialisation de ton mot de passe`,
+        text: `Bonjour ${u.pseudo},\n\nPour choisir un nouveau mot de passe, ouvre ce lien (valable 1 heure) :\n${link}\n\nSi tu n'es pas à l'origine de cette demande, ignore simplement ce message : ton mot de passe ne change pas.\n\n${SITE.siteName}`,
+        html: `<p>Bonjour ${u.pseudo},</p><p>Pour choisir un nouveau mot de passe, clique sur ce lien (valable 1 heure) :</p><p><a href="${link}">${link}</a></p><p>Si tu n'es pas à l'origine de cette demande, ignore simplement ce message : ton mot de passe ne change pas.</p><p>${SITE.siteName}</p>`,
+      });
+    } catch (e) {
+      console.error("[e-mail] envoi impossible :", e.message);
+    }
   }
-  res.json({ ok: true, dev_link });
-});
+  res.json({ ok: true });
+}));
 
-app.post("/api/auth/reset", (req, res) => {
-  const hash = crypto.createHash("sha256").update(String(req.body?.token || "")).digest("hex");
-  const row = db.prepare("SELECT * FROM reset_tokens WHERE token_hash = ? AND expires_at > ?").get(hash, Date.now());
+app.post("/api/auth/reset", h(async (req, res) => {
+  const row = await col.reset_tokens.findOne({ token_hash: sha256(req.body?.token || ""), expires_at: { $gt: Date.now() } });
   if (!row) return err(res, 400, "Ce lien a expiré ou n'est pas valide. Refais une demande.");
   if (String(req.body?.password || "").length < 8) return err(res, 400, "Le mot de passe doit faire au moins 8 caractères.");
-  const { salt, hash: ph } = hashPassword(String(req.body.password));
-  db.prepare("UPDATE users SET pass_salt=?, pass_hash=? WHERE id=?").run(salt, ph, row.user_id);
-  db.prepare("DELETE FROM reset_tokens WHERE user_id=?").run(row.user_id);
-  db.prepare("DELETE FROM sessions WHERE user_id=?").run(row.user_id);
+  const { salt, hash } = hashPassword(String(req.body.password));
+  await col.users.updateOne({ _id: row.user_id }, { $set: { pass_salt: salt, pass_hash: hash } });
+  await col.reset_tokens.deleteMany({ user_id: row.user_id });
+  await col.sessions.deleteMany({ user_id: row.user_id });
   res.json({ ok: true });
-});
+}));
 
 // ───────── mon compte et mon profil ─────────
 app.get("/api/me", auth, (req, res) => res.json({ user: privateUser(req.user) }));
@@ -165,7 +231,7 @@ function validBirth(s) {
 }
 
 // Création et modification du profil. Avec complete:true, on vérifie les champs obligatoires.
-app.put("/api/me", auth, (req, res) => {
+app.put("/api/me", auth, h(async (req, res) => {
   const b = req.body || {};
   const cur = req.user;
   const nom = clean(b.nom ?? cur.nom, 60);
@@ -179,7 +245,7 @@ app.put("/api/me", auth, (req, res) => {
   const cherche = b.cherche === undefined ? cur.cherche : CHERCHE.includes(b.cherche) ? b.cherche : cur.cherche;
   const ville = b.ville === undefined ? cur.ville : VILLES.includes(b.ville) ? b.ville : "";
   const envie = b.envie === undefined ? cur.envie : ENVIES.includes(b.envie) ? b.envie : cur.envie;
-  const interests = b.interests === undefined ? parseInterests(cur)
+  const interests = b.interests === undefined ? cur.interests || []
     : [...new Set((Array.isArray(b.interests) ? b.interests : []).map((x) => clean(x, 24)).filter(Boolean))].slice(0, 8);
   const amin = parseInt(b.age_min ?? cur.age_min, 10), amax = parseInt(b.age_max ?? cur.age_max, 10);
   if (!(amin >= 18 && amax <= 99 && amin <= amax)) return err(res, 400, "La fourchette d'âge doit être comprise entre 18 et 99 ans.");
@@ -190,35 +256,45 @@ app.put("/api/me", auth, (req, res) => {
     if (!ville) return err(res, 400, "Indique ta localisation.");
     done = true;
   }
-  db.prepare(`UPDATE users SET nom=?,pseudo=?,birth_date=?,genre=?,cherche=?,ville=?,quartier=?,envie=?,bio=?,interests=?,age_min=?,age_max=?,profile_done=? WHERE id=?`)
-    .run(nom, nom.split(/\s+/)[0].slice(0, 20), birth, genre, cherche, ville, clean(b.quartier ?? cur.quartier, 40), envie,
-      clean(b.bio ?? cur.bio, 300), JSON.stringify(interests), amin, amax, done ? 1 : 0, cur.id);
-  res.json({ user: privateUser(db.prepare("SELECT * FROM users WHERE id=?").get(cur.id)) });
-});
+  const set = {
+    nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: birth, genre, cherche, ville,
+    quartier: clean(b.quartier ?? cur.quartier, 40), envie, bio: clean(b.bio ?? cur.bio, 300),
+    interests, age_min: amin, age_max: amax, profile_done: done,
+  };
+  const u = await col.users.findOneAndUpdate({ _id: cur._id }, { $set: set }, { returnDocument: "after" });
+  res.json({ user: privateUser(u) });
+}));
 
-app.put("/api/me/password", auth, (req, res) => {
+app.put("/api/me/password", auth, h(async (req, res) => {
   const { current, next } = req.body || {};
   if (!checkPassword(String(current || ""), req.user.pass_salt, req.user.pass_hash)) return err(res, 401, "Mot de passe actuel incorrect.");
   if (String(next || "").length < 8) return err(res, 400, "Le nouveau mot de passe doit faire au moins 8 caractères.");
   const { salt, hash } = hashPassword(String(next));
-  db.prepare("UPDATE users SET pass_salt=?, pass_hash=? WHERE id=?").run(salt, hash, req.user.id);
-  db.prepare("DELETE FROM sessions WHERE user_id=? AND token != ?").run(req.user.id, req.token);
+  await col.users.updateOne({ _id: req.user._id }, { $set: { pass_salt: salt, pass_hash: hash } });
+  await col.sessions.deleteMany({ user_id: req.user._id, token_hash: { $ne: req.token } });
   res.json({ ok: true });
-});
+}));
 
-app.delete("/api/me", auth, (req, res) => {
+app.delete("/api/me", auth, h(async (req, res) => {
   if (!checkPassword(String(req.body?.password || ""), req.user.pass_salt, req.user.pass_hash)) return err(res, 401, "Mot de passe incorrect.");
-  for (const p of db.prepare("SELECT url FROM user_photos WHERE user_id=?").all(req.user.id))
-    if (p.url.startsWith("/uploads/")) fs.rmSync(path.join(UPLOADS, path.basename(p.url)), { force: true });
-  db.prepare("DELETE FROM users WHERE id=?").run(req.user.id);
+  const me = req.user._id;
+  for (const p of req.user.photos || []) await photoBucket.delete(p.id).catch(() => {});
+  await Promise.all([
+    col.sessions.deleteMany({ user_id: me }),
+    col.swipes.deleteMany({ $or: [{ from_id: me }, { to_id: me }] }),
+    col.favorites.deleteMany({ $or: [{ user_id: me }, { target_id: me }] }),
+    col.messages.deleteMany({ $or: [{ from_id: me }, { to_id: me }] }),
+    col.blocks.deleteMany({ $or: [{ from_id: me }, { to_id: me }] }),
+    col.reset_tokens.deleteMany({ user_id: me }),
+  ]);
+  await col.users.deleteOne({ _id: me });
   res.setHeader("Set-Cookie", "ma_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0");
   res.json({ ok: true });
-});
+}));
 
-// Photos : image en data URL (jpeg / png / webp, 4 Mo max, 6 photos maximum)
-app.post("/api/me/photos", auth, (req, res) => {
-  if (db.prepare("SELECT COUNT(*) c FROM user_photos WHERE user_id=?").get(req.user.id).c >= 6)
-    return err(res, 400, "Tu as déjà 6 photos. Supprime-en une pour en ajouter.");
+// ───────── photos (stockées dans MongoDB avec GridFS : rien à sauvegarder à part, rien ne se perd à un redéploiement) ─────────
+app.post("/api/me/photos", auth, h(async (req, res) => {
+  if ((req.user.photos || []).length >= 6) return err(res, 400, "Tu as déjà 6 photos. Supprime-en une pour en ajouter.");
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(req.body?.image || "");
   if (!m) return err(res, 400, "Envoie une photo JPG, PNG ou WebP.");
   const buf = Buffer.from(m[2], "base64");
@@ -230,190 +306,243 @@ app.post("/api/me/photos", auth, (req, res) => {
     (m[1] === "image/webp" && sig.subarray(0, 4).toString() === "RIFF" && sig.subarray(8, 12).toString() === "WEBP");
   if (!okSig) return err(res, 400, "Ce fichier n'est pas une vraie image.");
   const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[m[1]];
-  const name = `${req.user.id}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
-  fs.writeFileSync(path.join(UPLOADS, name), buf);
-  const pos = db.prepare("SELECT COALESCE(MAX(pos),-1)+1 p FROM user_photos WHERE user_id=?").get(req.user.id).p;
-  db.prepare("INSERT INTO user_photos (user_id,url,pos) VALUES (?,?,?)").run(req.user.id, "/uploads/" + name, pos);
-  res.status(201).json({ user: privateUser(req.user) });
-});
+  const id = await new Promise((resolve, reject) => {
+    const up = photoBucket.openUploadStream(`${req.user._id}.${ext}`, { metadata: { owner: req.user._id, contentType: m[1] } });
+    up.once("error", reject);
+    up.once("finish", () => resolve(up.id));
+    Readable.from(buf).pipe(up);
+  });
+  const u = await col.users.findOneAndUpdate({ _id: req.user._id }, { $push: { photos: { id, url: `/uploads/${id}.${ext}` } } }, { returnDocument: "after" });
+  res.status(201).json({ user: privateUser(u) });
+}));
 
-app.delete("/api/me/photos/:id", auth, (req, res) => {
-  const p = db.prepare("SELECT * FROM user_photos WHERE id=? AND user_id=?").get(parseInt(req.params.id, 10), req.user.id);
-  if (!p) return err(res, 404, "Photo introuvable.");
-  db.prepare("DELETE FROM user_photos WHERE id=?").run(p.id);
-  if (p.url.startsWith("/uploads/")) fs.rmSync(path.join(UPLOADS, path.basename(p.url)), { force: true });
-  res.json({ user: privateUser(req.user) });
-});
+app.delete("/api/me/photos/:id", auth, h(async (req, res) => {
+  const id = oid(req.params.id);
+  const has = id && (req.user.photos || []).some((p) => p.id.equals(id));
+  if (!has) return err(res, 404, "Photo introuvable.");
+  const u = await col.users.findOneAndUpdate({ _id: req.user._id }, { $pull: { photos: { id } } }, { returnDocument: "after" });
+  await photoBucket.delete(id).catch(() => {});
+  res.json({ user: privateUser(u) });
+}));
+
+// Affichage d'une photo (le nom du fichier est son identifiant, difficile à deviner et jamais modifié : cache d'un an)
+app.get("/uploads/:name", h(async (req, res) => {
+  const [rawId, ext] = req.params.name.split(".");
+  const type = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" }[ext];
+  const id = oid(rawId);
+  const file = id && type && (await db.collection("photos.files").findOne({ _id: id }));
+  if (!file) return res.status(404).end();
+  res.setHeader("Content-Type", type);
+  res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+  photoBucket.openDownloadStream(id).on("error", () => res.status(404).end()).pipe(res);
+}));
 
 // ───────── découverte, likes, favoris ─────────
-app.get("/api/discover", auth, ready, (req, res) => {
+app.get("/api/discover", auth, ready, h(async (req, res) => {
   const me = req.user;
   const { ville, envie } = req.query;
   const who = CHERCHE.includes(req.query.genre) ? req.query.genre : me.cherche;
   const want = { hommes: ["homme"], femmes: ["femme"], tous: GENRES }[who];
   const myAge = ageFrom(me.birth_date);
-  const rows = db.prepare(
-    `SELECT * FROM users u
-     WHERE u.id != ? AND u.profile_done = 1
-       AND NOT EXISTS (SELECT 1 FROM swipes s WHERE s.from_id = ? AND s.to_id = u.id)
-       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.from_id = ? AND b.to_id = u.id) OR (b.from_id = u.id AND b.to_id = ?))
-       AND (u.demo = 0 OR ? = 1)
-     ORDER BY (u.ville = ?) DESC, u.created_at DESC LIMIT 80`
-  ).all(me.id, me.id, me.id, me.id, DEMO_BOTS ? 1 : 0, me.ville);
-  const favs = new Set(db.prepare("SELECT target_id FROM favorites WHERE user_id=?").all(me.id).map((r) => r.target_id));
+  const swiped = (await col.swipes.find({ from_id: me._id }, { projection: { to_id: 1 } }).toArray()).map((s) => s.to_id);
+  const exclude = [me._id, ...swiped, ...(await blockedIds(me._id))];
+  const filter = {
+    profile_done: true, _id: { $nin: exclude }, genre: { $in: want },
+    birth_date: { $lte: dateYearsAgo(me.age_min), $gt: dateYearsAgo(me.age_max + 1) },
+  };
+  if (VILLES.includes(ville)) filter.ville = ville;
+  if (ENVIES.includes(envie)) filter.envie = envie;
+  const rows = await col.users.find(filter).sort({ created_at: -1 }).limit(300).toArray();
+  const favs = new Set((await col.favorites.find({ user_id: me._id }).toArray()).map((f) => sid(f.target_id)));
   const list = rows
-    .filter((u) => want.includes(u.genre))
     .filter((u) => u.cherche === "tous" || (u.cherche === "hommes" && me.genre === "homme") || (u.cherche === "femmes" && me.genre === "femme") || me.genre === "autre")
-    .filter((u) => { const a = ageFrom(u.birth_date); return a >= me.age_min && a <= me.age_max && myAge >= u.age_min && myAge <= u.age_max; })
-    .filter((u) => !VILLES.includes(ville) || u.ville === ville)
-    .filter((u) => !ENVIES.includes(envie) || u.envie === envie);
-  res.json({ users: list.map((u) => ({ ...publicUser(u), fav: favs.has(u.id) })) });
-});
+    .filter((u) => myAge >= u.age_min && myAge <= u.age_max)
+    .sort((a, b) => (b.ville === me.ville) - (a.ville === me.ville))
+    .slice(0, 80);
+  res.json({ users: list.map((u) => ({ ...publicUser(u), fav: favs.has(sid(u._id)) })) });
+}));
 
-app.post("/api/swipe", auth, ready, (req, res) => {
-  const to = parseInt(req.body?.to, 10);
+app.post("/api/swipe", auth, ready, h(async (req, res) => {
+  const to = oid(req.body?.to);
   const kind = req.body?.kind === "like" ? "like" : "pass";
-  const target = db.prepare("SELECT * FROM users WHERE id = ? AND id != ? AND profile_done = 1").get(to, req.user.id);
-  if (!target || blocked(req.user.id, to)) return err(res, 404, "Profil introuvable.");
-  db.prepare("INSERT OR REPLACE INTO swipes (from_id,to_id,kind,created_at) VALUES (?,?,?,?)").run(req.user.id, to, kind, Date.now());
-  // Les profils de démo « aiment » en retour pour pouvoir tester la discussion
-  if (kind === "like" && target.demo && DEMO_BOTS)
-    db.prepare("INSERT OR REPLACE INTO swipes (from_id,to_id,kind,created_at) VALUES (?,?,?,?)").run(to, req.user.id, "like", Date.now());
-  const match = kind === "like" && matched(req.user.id, to);
+  const target = to && !to.equals(req.user._id) && (await col.users.findOne({ _id: to, profile_done: true }));
+  if (!target || (await blocked(req.user._id, to))) return err(res, 404, "Profil introuvable.");
+  await col.swipes.updateOne({ from_id: req.user._id, to_id: to }, { $set: { kind, created_at: Date.now() } }, { upsert: true });
+  const match = kind === "like" && (await matched(req.user._id, to));
   res.json({ match, user: match ? publicUser(target) : null });
-});
+}));
 
 // Retour arrière : annule le dernier swipe (impossible s'il a donné un match)
-app.post("/api/swipe/undo", auth, ready, (req, res) => {
-  const last = db.prepare("SELECT * FROM swipes WHERE from_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1").get(req.user.id);
+app.post("/api/swipe/undo", auth, ready, h(async (req, res) => {
+  const [last] = await col.swipes.find({ from_id: req.user._id }).sort({ created_at: -1, _id: -1 }).limit(1).toArray();
   if (!last) return err(res, 404, "Rien à annuler.");
-  if (matched(req.user.id, last.to_id)) return err(res, 409, "Impossible : c'est déjà un match.");
-  db.prepare("DELETE FROM swipes WHERE from_id=? AND to_id=?").run(req.user.id, last.to_id);
-  res.json({ user: publicUser(db.prepare("SELECT * FROM users WHERE id=?").get(last.to_id)) });
-});
+  if (await matched(req.user._id, last.to_id)) return err(res, 409, "Impossible : c'est déjà un match.");
+  await col.swipes.deleteOne({ _id: last._id });
+  res.json({ user: publicUser(await col.users.findOne({ _id: last.to_id })) });
+}));
 
-app.get("/api/likes", auth, ready, (req, res) => {
-  const rows = db.prepare(
-    `SELECT u.* FROM swipes s JOIN users u ON u.id = s.from_id
-     WHERE s.to_id = ? AND s.kind = 'like'
-       AND NOT EXISTS (SELECT 1 FROM swipes m WHERE m.from_id = ? AND m.to_id = s.from_id)
-       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.from_id=? AND b.to_id=u.id) OR (b.from_id=u.id AND b.to_id=?))
-     ORDER BY s.created_at DESC`
-  ).all(req.user.id, req.user.id, req.user.id, req.user.id);
-  res.json({ users: rows.map(publicUser) });
-});
+app.get("/api/likes", auth, ready, h(async (req, res) => {
+  const me = req.user._id;
+  const received = await col.swipes.find({ to_id: me, kind: "like" }).sort({ created_at: -1 }).toArray();
+  const mine = new Set((await col.swipes.find({ from_id: me }, { projection: { to_id: 1 } }).toArray()).map((s) => sid(s.to_id)));
+  const bl = new Set((await blockedIds(me)).map(sid));
+  const ids = received.map((s) => s.from_id).filter((id) => !mine.has(sid(id)) && !bl.has(sid(id)));
+  const users = await col.users.find({ _id: { $in: ids } }).toArray();
+  const byId = new Map(users.map((u) => [sid(u._id), u]));
+  res.json({ users: ids.map((id) => byId.get(sid(id))).filter(Boolean).map(publicUser) });
+}));
 
-app.get("/api/favorites", auth, ready, (req, res) => {
-  const rows = db.prepare(
-    `SELECT u.* FROM favorites f JOIN users u ON u.id = f.target_id WHERE f.user_id = ?
-       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.from_id=? AND b.to_id=u.id) OR (b.from_id=u.id AND b.to_id=?))
-     ORDER BY f.created_at DESC`
-  ).all(req.user.id, req.user.id, req.user.id);
-  res.json({ users: rows.map(publicUser) });
-});
-app.post("/api/favorites/:id", auth, ready, (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  if (!db.prepare("SELECT 1 FROM users WHERE id=? AND id!=?").get(id, req.user.id)) return err(res, 404, "Profil introuvable.");
-  db.prepare("INSERT OR IGNORE INTO favorites (user_id,target_id,created_at) VALUES (?,?,?)").run(req.user.id, id, Date.now());
+app.get("/api/favorites", auth, ready, h(async (req, res) => {
+  const me = req.user._id;
+  const favs = await col.favorites.find({ user_id: me }).sort({ created_at: -1 }).toArray();
+  const bl = new Set((await blockedIds(me)).map(sid));
+  const ids = favs.map((f) => f.target_id).filter((id) => !bl.has(sid(id)));
+  const users = await col.users.find({ _id: { $in: ids } }).toArray();
+  const byId = new Map(users.map((u) => [sid(u._id), u]));
+  res.json({ users: ids.map((id) => byId.get(sid(id))).filter(Boolean).map(publicUser) });
+}));
+app.post("/api/favorites/:id", auth, ready, h(async (req, res) => {
+  const id = idParam(req, res);
+  if (!id) return;
+  if (id.equals(req.user._id) || !(await col.users.findOne({ _id: id }, { projection: { _id: 1 } }))) return err(res, 404, "Profil introuvable.");
+  await col.favorites.updateOne({ user_id: req.user._id, target_id: id }, { $setOnInsert: { created_at: Date.now() } }, { upsert: true });
   res.json({ ok: true });
-});
-app.delete("/api/favorites/:id", auth, ready, (req, res) => {
-  db.prepare("DELETE FROM favorites WHERE user_id=? AND target_id=?").run(req.user.id, parseInt(req.params.id, 10));
+}));
+app.delete("/api/favorites/:id", auth, ready, h(async (req, res) => {
+  const id = oid(req.params.id);
+  if (id) await col.favorites.deleteOne({ user_id: req.user._id, target_id: id });
   res.json({ ok: true });
-});
+}));
 
-app.get("/api/matches", auth, ready, (req, res) => {
-  const me = req.user.id;
-  const rows = db.prepare(
-    `SELECT u.*,
-       (SELECT body FROM messages m WHERE (m.from_id=? AND m.to_id=u.id) OR (m.from_id=u.id AND m.to_id=?) ORDER BY m.id DESC LIMIT 1) AS last_body,
-       (SELECT created_at FROM messages m WHERE (m.from_id=? AND m.to_id=u.id) OR (m.from_id=u.id AND m.to_id=?) ORDER BY m.id DESC LIMIT 1) AS last_at,
-       (SELECT COUNT(*) FROM messages m WHERE m.from_id=u.id AND m.to_id=? AND m.read_at IS NULL) AS unread,
-       MAX(x.created_at, y.created_at) AS matched_at
-     FROM swipes x
-     JOIN swipes y ON y.from_id = x.to_id AND y.to_id = x.from_id AND y.kind = 'like'
-     JOIN users u ON u.id = x.to_id
-     WHERE x.from_id = ? AND x.kind = 'like'
-       AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.from_id=? AND b.to_id=u.id) OR (b.from_id=u.id AND b.to_id=?))
-     ORDER BY COALESCE(last_at, matched_at) DESC`
-  ).all(me, me, me, me, me, me, me, me);
-  res.json({ matches: rows.map((r) => ({ ...publicUser(r), last_body: r.last_body, last_at: r.last_at, unread: r.unread, matched_at: r.matched_at })) });
-});
+app.get("/api/matches", auth, ready, h(async (req, res) => {
+  const me = req.user._id;
+  const liked = await col.swipes.find({ from_id: me, kind: "like" }).toArray();
+  const likedMe = await col.swipes.find({ to_id: me, kind: "like", from_id: { $in: liked.map((s) => s.to_id) } }).toArray();
+  const when = new Map();
+  for (const s of likedMe) when.set(sid(s.from_id), s.created_at);
+  const bl = new Set((await blockedIds(me)).map(sid));
+  const mutual = liked.filter((s) => when.has(sid(s.to_id)) && !bl.has(sid(s.to_id)));
+  const ids = mutual.map((s) => s.to_id);
+  if (!ids.length) return res.json({ matches: [] });
+  const users = await col.users.find({ _id: { $in: ids } }).toArray();
+  const info = await col.messages.aggregate([
+    { $match: { $or: [{ from_id: me, to_id: { $in: ids } }, { to_id: me, from_id: { $in: ids } }] } },
+    { $sort: { seq: -1 } },
+    { $group: {
+      _id: { $cond: [{ $eq: ["$from_id", me] }, "$to_id", "$from_id"] },
+      last_body: { $first: "$body" }, last_at: { $first: "$created_at" },
+      unread: { $sum: { $cond: [{ $and: [{ $eq: ["$to_id", me] }, { $eq: ["$read_at", null] }] }, 1, 0] } },
+    } },
+  ]).toArray();
+  const msg = new Map(info.map((i) => [sid(i._id), i]));
+  const own = new Map(mutual.map((s) => [sid(s.to_id), s.created_at]));
+  const out = users.map((u) => {
+    const i = msg.get(sid(u._id));
+    const matched_at = Math.max(own.get(sid(u._id)) || 0, when.get(sid(u._id)) || 0);
+    return { ...publicUser(u), last_body: i?.last_body ?? null, last_at: i?.last_at ?? null, unread: i?.unread ?? 0, matched_at };
+  });
+  out.sort((a, b) => (b.last_at ?? b.matched_at) - (a.last_at ?? a.matched_at));
+  res.json({ matches: out });
+}));
 
 // ───────── messages ─────────
-const REPLIES = [
-  "Salut ! Content de voir que tu m'as écrit 😊",
-  "Ça me fait plaisir. Tu sors souvent le week-end ?",
-  "Haha, j'aime bien ton style. On se voit où ?",
-  "Je suis plutôt libre vendredi soir, et toi ?",
-  "Dans un endroit public pour commencer, ça te va ?",
-];
-app.get("/api/messages/:id", auth, ready, (req, res) => {
-  const other = parseInt(req.params.id, 10);
-  if (!matched(req.user.id, other) || blocked(req.user.id, other)) return err(res, 403, "Vous n'êtes pas encore en match.");
-  db.prepare("UPDATE messages SET read_at=? WHERE from_id=? AND to_id=? AND read_at IS NULL").run(Date.now(), other, req.user.id);
-  const after = parseInt(req.query.after, 10) || 0;
-  const rows = db.prepare(
-    `SELECT id, from_id, body, created_at FROM messages
-     WHERE id > ? AND ((from_id=? AND to_id=?) OR (from_id=? AND to_id=?)) ORDER BY id ASC LIMIT 200`
-  ).all(after, req.user.id, other, other, req.user.id);
-  res.json({ messages: rows });
-});
+const pairFilter = (a, b) => ({ $or: [{ from_id: a, to_id: b }, { from_id: b, to_id: a }] });
 
-app.post("/api/messages/:id", auth, ready, (req, res) => {
-  const other = parseInt(req.params.id, 10);
+app.get("/api/messages/:id", auth, ready, h(async (req, res) => {
+  const other = oid(req.params.id);
+  if (!other || !(await matched(req.user._id, other)) || (await blocked(req.user._id, other))) return err(res, 403, "Vous n'êtes pas encore en match.");
+  await col.messages.updateMany({ from_id: other, to_id: req.user._id, read_at: null }, { $set: { read_at: Date.now() } });
+  const rows = await col.messages.find({ seq: { $gt: parseInt(req.query.after, 10) || 0 }, ...pairFilter(req.user._id, other) }).sort({ seq: 1 }).limit(200).toArray();
+  res.json({ messages: rows.map((m) => ({ id: m.seq, from_id: sid(m.from_id), body: m.body, created_at: m.created_at })) });
+}));
+
+app.post("/api/messages/:id", auth, ready, h(async (req, res) => {
+  const other = oid(req.params.id);
   const body = clean(req.body?.body, 1000);
   if (!body) return err(res, 400, "Écris un message d'abord.");
-  if (!matched(req.user.id, other) || blocked(req.user.id, other)) return err(res, 403, "Vous n'êtes pas encore en match.");
-  const r = db.prepare("INSERT INTO messages (from_id,to_id,body,created_at) VALUES (?,?,?,?)").run(req.user.id, other, body, Date.now());
-  const target = db.prepare("SELECT demo FROM users WHERE id=?").get(other);
-  if (target?.demo && DEMO_BOTS) {
-    const n = db.prepare("SELECT COUNT(*) c FROM messages WHERE from_id=? AND to_id=?").get(other, req.user.id).c;
-    setTimeout(() => {
-      db.prepare("INSERT INTO messages (from_id,to_id,body,created_at) VALUES (?,?,?,?)").run(other, req.user.id, REPLIES[n % REPLIES.length], Date.now());
-    }, 1800);
-  }
-  res.status(201).json({ id: Number(r.lastInsertRowid) });
-});
+  if (!other || !(await matched(req.user._id, other)) || (await blocked(req.user._id, other))) return err(res, 403, "Vous n'êtes pas encore en match.");
+  const seq = await nextSeq("messages");
+  await col.messages.insertOne({ seq, from_id: req.user._id, to_id: other, body, created_at: Date.now(), read_at: null });
+  res.status(201).json({ id: seq });
+}));
 
 // ───────── sécurité, aide ─────────
-app.get("/api/blocks", auth, (req, res) => {
-  const rows = db.prepare("SELECT u.* FROM blocks b JOIN users u ON u.id = b.to_id WHERE b.from_id = ?").all(req.user.id);
-  res.json({ users: rows.map(publicUser) });
-});
-app.post("/api/block/:id", auth, (req, res) => {
-  const other = parseInt(req.params.id, 10);
-  if (!db.prepare("SELECT 1 FROM users WHERE id=?").get(other)) return err(res, 404, "Profil introuvable.");
-  db.prepare("INSERT OR IGNORE INTO blocks (from_id,to_id) VALUES (?,?)").run(req.user.id, other);
+app.get("/api/blocks", auth, h(async (req, res) => {
+  const rows = await col.blocks.find({ from_id: req.user._id }).toArray();
+  const users = await col.users.find({ _id: { $in: rows.map((r) => r.to_id) } }).toArray();
+  res.json({ users: users.map(publicUser) });
+}));
+app.post("/api/block/:id", auth, h(async (req, res) => {
+  const id = idParam(req, res);
+  if (!id) return;
+  if (id.equals(req.user._id) || !(await col.users.findOne({ _id: id }, { projection: { _id: 1 } }))) return err(res, 404, "Profil introuvable.");
+  await col.blocks.updateOne({ from_id: req.user._id, to_id: id }, { $setOnInsert: { created_at: Date.now() } }, { upsert: true });
   res.json({ ok: true });
-});
-app.delete("/api/block/:id", auth, (req, res) => {
-  db.prepare("DELETE FROM blocks WHERE from_id=? AND to_id=?").run(req.user.id, parseInt(req.params.id, 10));
+}));
+app.delete("/api/block/:id", auth, h(async (req, res) => {
+  const id = oid(req.params.id);
+  if (id) await col.blocks.deleteOne({ from_id: req.user._id, to_id: id });
   res.json({ ok: true });
-});
-app.post("/api/report/:id", auth, (req, res) => {
-  const other = parseInt(req.params.id, 10);
+}));
+app.post("/api/report/:id", auth, h(async (req, res) => {
+  const id = idParam(req, res);
+  if (!id) return;
   const reason = clean(req.body?.reason, 300);
   if (!reason) return err(res, 400, "Dis-nous ce qui ne va pas.");
-  db.prepare("INSERT INTO reports (from_id,to_id,reason,created_at) VALUES (?,?,?,?)").run(req.user.id, other, reason, Date.now());
-  db.prepare("INSERT OR IGNORE INTO blocks (from_id,to_id) VALUES (?,?)").run(req.user.id, other);
+  if (id.equals(req.user._id) || !(await col.users.findOne({ _id: id }, { projection: { _id: 1 } }))) return err(res, 404, "Profil introuvable.");
+  await col.reports.insertOne({ from_id: req.user._id, to_id: id, reason, created_at: Date.now() });
+  await col.blocks.updateOne({ from_id: req.user._id, to_id: id }, { $setOnInsert: { created_at: Date.now() } }, { upsert: true });
   res.json({ ok: true });
-});
-app.post("/api/support", auth, (req, res) => {
+}));
+app.post("/api/support", auth, h(async (req, res) => {
   const subject = clean(req.body?.subject, 80), message = clean(req.body?.message, 2000);
   if (subject.length < 3 || message.length < 10) return err(res, 400, "Décris ton problème en quelques mots (objet et message).");
-  db.prepare("INSERT INTO support (user_id,subject,message,created_at) VALUES (?,?,?,?)").run(req.user.id, subject, message, Date.now());
+  if (limited("support", sid(req.user._id), 10, 3600000)) return err(res, 429, "Trop de messages envoyés. Réessaie plus tard.");
+  await col.support.insertOne({ user_id: req.user._id, subject, message, created_at: Date.now() });
   res.status(201).json({ ok: true });
-});
+}));
 
-app.get("/api/health", (_req, res) => res.json({ ok: true, demo: DEMO_BOTS }));
+// Santé du service (utilisé par l'hébergeur pour savoir si le site fonctionne)
+app.get("/api/health", h(async (_req, res) => {
+  await db.command({ ping: 1 });
+  res.json({ ok: true, db: "mongodb" });
+}));
 app.use("/api", (_req, res) => err(res, 404, "Route inconnue."));
 
 // En production, le serveur sert aussi le site compilé
 if (PROD) {
   const dist = path.join(here, "..", "dist");
-  app.use(express.static(dist));
+  app.use(express.static(dist, { maxAge: "1h", setHeaders: (res, file) => { if (file.endsWith("index.html")) res.setHeader("Cache-Control", "no-cache"); } }));
   app.get("*", (_req, res) => res.sendFile(path.join(dist, "index.html")));
 }
 
-app.listen(PORT, () => console.log(`API LoveLink prête sur http://localhost:${PORT} (démo: ${DEMO_BOTS ? "oui" : "non"})`));
+// Gestionnaire d'erreurs : jamais de détail technique envoyé au navigateur
+// eslint-disable-next-line no-unused-vars
+app.use((e, _req, res, _next) => {
+  if (e.type === "entity.too.large") return err(res, 413, "Fichier trop volumineux.");
+  if (e.type === "entity.parse.failed" || (e.status >= 400 && e.status < 500)) return err(res, 400, "Requête invalide.");
+  console.error("[erreur]", e); // seules les vraies erreurs du serveur sont journalisées
+  err(res, 500, "Une erreur est survenue côté serveur. Réessaie dans un instant.");
+});
+
+// ───────── démarrage ─────────
+try {
+  const name = await connect();
+  console.log(`[base de données] MongoDB connecté (base « ${name} »)`);
+} catch (e) {
+  console.error("\n[base de données] impossible de démarrer :", e.message);
+  process.exit(1);
+}
+if (PROD && !PUBLIC_URL) console.warn("[config] PUBLIC_URL n'est pas défini : les liens des e-mails ne fonctionneront pas (voir .env.example).");
+if (PROD && !process.env.SMTP_HOST) console.warn("[config] SMTP_HOST n'est pas défini : « mot de passe oublié » ne pourra envoyer aucun e-mail.");
+const server = app.listen(PORT, () => console.log(`API LoveLink prête sur http://localhost:${PORT} (${PROD ? "production" : "développement"})`));
+let stopping = false;
+async function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  server.close();
+  await close().catch(() => {});
+  process.exit(0);
+}
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

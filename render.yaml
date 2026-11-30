@@ -1,0 +1,38 @@
+# Déploiement en un clic sur Render (https://render.com) : New + > Blueprint > choisis ce dépôt.
+# La base de données est MongoDB Atlas (gratuit) : colle son adresse dans MONGODB_URI quand Render la demande.
+services:
+  - type: web
+    name: lovelink
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"          # inutile ici : évite de télécharger le MongoDB de développement
+      - key: MONGODB_URI
+        sync: false          # à renseigner : adresse MongoDB Atlas
+      - key: PUBLIC_URL
+        sync: false          # à renseigner : https://ton-site.onrender.com (ou ton domaine)
+      - key: SITE_NAME
+        value: LoveLink
+      - key: COMPANY_NAME
+        sync: false
+      - key: CONTACT_EMAIL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: 587
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false

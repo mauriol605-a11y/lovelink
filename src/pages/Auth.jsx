@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../context.jsx";
-import { Btn, EMAIL_RE, Field, Icon, PasswordInput, Split, useDraft } from "../ui.jsx";
+import { Btn, EMAIL_RE, Field, Icon, PasswordInput, Split, useDraft, useSiteConfig } from "../ui.jsx";
 
 function Frame({ title, sub, tab, img, pos, quote, cite, children }) {
   return (
@@ -120,16 +120,17 @@ export function Register() {
 
 // ───────── Mot de passe oublié ─────────
 export function Forgot() {
+  const cfg = useSiteConfig();
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
-  const [done, setDone] = useState(null);
+  const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function submit(e) {
     e.preventDefault();
     if (!EMAIL_RE.test(email)) return setError("Cette adresse e-mail n'a pas l'air correcte.");
     setError(""); setBusy(true);
-    try { setDone(await api.forgot(email.trim())); } catch (er) { setError(er.message); } finally { setBusy(false); }
+    try { await api.forgot(email.trim()); setDone(true); } catch (er) { setError(er.message); } finally { setBusy(false); }
   }
 
   return (
@@ -137,11 +138,14 @@ export function Forgot() {
       {done ? (
         <div className="okbox">
           <Icon n="check" size={26} />
-          <p>Si un compte existe pour <b>{email}</b>, un lien de réinitialisation valable 1 heure vient d'être préparé.</p>
-          {done.dev_link && <p className="devlink">Mode développement (aucun service d'e-mail branché) : <a href={done.dev_link}>ouvrir le lien</a></p>}
+          <p>Si un compte existe pour <b>{email}</b>, un e-mail contenant un lien valable 1 heure vient de lui être envoyé.</p>
+          <p className="muted small">Rien reçu ? Regardez dans vos courriers indésirables, ou refaites une demande dans quelques minutes.</p>
         </div>
       ) : (
         <form onSubmit={submit} noValidate>
+          {!cfg.emailEnabled && (
+            <p className="banner err">L'envoi d'e-mails n'est pas encore activé sur ce site.{cfg.contactEmail ? <> Écrivez-nous à {cfg.contactEmail} pour récupérer votre compte.</> : null}</p>
+          )}
           <Field icon="mail"><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Adresse e-mail" /></Field>
           {error && <p className="banner err" role="alert">{error}</p>}
           <Btn loading={busy} className="full">Envoyer le lien</Btn>

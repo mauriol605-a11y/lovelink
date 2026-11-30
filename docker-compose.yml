@@ -1,0 +1,59 @@
+# Déploiement complet sur un serveur (VPS) : site + MongoDB (+ HTTPS automatique avec Caddy).
+#
+#   1. Copie .env.example en .env et remplis au minimum PUBLIC_URL, SMTP_*, CONTACT_EMAIL.
+#   2. Site seul, sur http://localhost:3001 :     docker compose up -d --build
+#   3. Avec ton nom de domaine en HTTPS :         DOMAIN=www.lovelink.bj docker compose --profile https up -d --build
+#      (le domaine doit pointer vers l'adresse IP du serveur ; les ports 80 et 443 doivent être ouverts)
+#
+# Les données (membres, messages, photos) sont dans le volume « mongo-data » : pense à le sauvegarder.
+#   Sauvegarde :  docker compose exec mongo mongodump --archive --gzip --db lovelink > sauvegarde.gz
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      MONGODB_URI: mongodb://mongo:27017/lovelink
+    ports:
+      - "${APP_PORT:-3001}:3001"
+
+  # HTTPS automatique (certificat Let's Encrypt) devant le site
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:?indique ton domaine, par exemple DOMAIN=www.lovelink.bj}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  mongo-data:
+  caddy-data:
+  caddy-config:

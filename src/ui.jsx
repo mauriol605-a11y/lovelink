@@ -148,3 +148,14 @@ export function Reveal({ children, delay = 0, className = "" }) {
   }, []);
   return <div ref={ref} className={`reveal ${on ? "in" : ""} ${className}`} style={{ "--d": `${delay}ms` }}>{children}</div>;
 }
+
+// Réglages publics du site (nom, éditeur, e-mail de contact, envoi d'e-mails actif) fournis par le serveur
+let configPromise = null;
+export function useSiteConfig() {
+  const [cfg, setCfg] = useState(null);
+  useEffect(() => {
+    configPromise ||= fetch("/api/config").then((r) => r.json()).catch(() => ({}));
+    configPromise.then(setCfg);
+  }, []);
+  return { siteName: "LoveLink", companyName: "", contactEmail: "", emailEnabled: true, ...(cfg || {}) };
+}

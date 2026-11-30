@@ -1,0 +1,10 @@
+{
+  "name": "LoveLink",
+  "short_name": "LoveLink",
+  "description": "Rencontres entre adultes au Bénin",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FBF5EC",
+  "theme_color": "#4B1E5E",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -1,0 +1,5 @@
+# Serveur web Caddy : HTTPS automatique et redirection vers le site (voir docker-compose.yml)
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:3001
+}

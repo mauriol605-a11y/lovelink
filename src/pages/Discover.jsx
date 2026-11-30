@@ -197,7 +197,7 @@ export default function Discover() {
         <div className="emptyview">
           <div className="empty-ic"><Icon n="users" size={40} /></div>
           <h2>Plus personne à découvrir</h2>
-          <p>Élargissez vos filtres ou revenez plus tard : de nouveaux profils arrivent chaque jour. Vous pouvez aussi ajuster votre tranche d'âge dans les paramètres.</p>
+          <p>Élargissez vos filtres ou ajustez votre tranche d'âge dans les paramètres. Revenez bientôt : dès que de nouveaux membres s'inscrivent, ils apparaissent ici.</p>
           <button className="btn" onClick={() => { setGenre(""); setVille(""); setEnvie(""); setRound((n) => n + 1); }}>Actualiser</button>
         </div>
       )}

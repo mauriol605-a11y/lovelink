@@ -30,7 +30,6 @@ export default function ProfileModal({ u, onClose, actions }) {
           <span className="chip fixed">{u.envie}</span>
           {u.bio && <p className="bio-full">{u.bio}</p>}
           {u.interests?.length > 0 && <div className="chips">{u.interests.map((t) => <span key={t} className="chip fixed">{t}</span>)}</div>}
-          {u.demo && <p className="muted small">Profil de démonstration</p>}
           <div className="pm-actions">{actions}</div>
         </div>
       </article>
