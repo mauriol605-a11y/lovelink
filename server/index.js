@@ -9,7 +9,7 @@ import {
 } from "./db.js";
 import { sendMail, emailEnabled } from "./mailer.js";
 import { cloudinaryEnabled, uploadImage, deleteImage } from "./cloudinary.js";
-import { mountBilling, billingInfo, isPremium, newRefCode, rewardReferral, dropVerifFiles, welcomeHearts, fedaEnabled } from "./billing.js";
+import { mountBilling, billingInfo, isPremium, isStaff, refreshStaff, newRefCode, rewardReferral, dropVerifFiles, welcomeHearts, fedaEnabled } from "./billing.js";
 import { loadSettings } from "./settings.js";
 import { mountAdmin } from "./admin/index.js";
 import { mountEmailAuth, issueCode, verificationActive, needsVerification } from "./emailauth.js";
@@ -420,7 +420,7 @@ app.post("/api/swipe", auth, ready, h(async (req, res) => {
   const target = to && !to.equals(req.user._id) && (await col.users.findOne({ _id: to, profile_done: true }));
   if (!target || (await blocked(req.user._id, to))) return err(res, 404, "Profil introuvable.");
   const heart = kind === "like" && req.body?.heart === true;
-  if (heart && !(await col.users.updateOne({ _id: req.user._id, hearts: { $gte: 1 } }, { $inc: { hearts: -1 } })).modifiedCount)
+  if (heart && !isStaff(req.user) && !(await col.users.updateOne({ _id: req.user._id, hearts: { $gte: 1 } }, { $inc: { hearts: -1 } })).modifiedCount)
     return err(res, 402, "Tu n'as plus de coup de cœur. Passe par la boutique pour en obtenir.");
   await col.swipes.updateOne({ from_id: req.user._id, to_id: to }, { $set: { kind, super: heart, created_at: Date.now() } }, { upsert: true });
   const match = kind === "like" && (await matched(req.user._id, to));
@@ -434,7 +434,7 @@ app.post("/api/swipe/undo", auth, ready, h(async (req, res) => {
   if (!last) return err(res, 404, "Rien à annuler.");
   if (await matched(req.user._id, last.to_id)) return err(res, 409, "Impossible : c'est déjà un match.");
   await col.swipes.deleteOne({ _id: last._id });
-  if (last.super) await col.users.updateOne({ _id: req.user._id }, { $inc: { hearts: 1 } }); // coup de cœur remboursé
+  if (last.super && !isStaff(req.user)) await col.users.updateOne({ _id: req.user._id }, { $inc: { hearts: 1 } }); // coup de cœur remboursé
   res.json({ user: publicUser(await col.users.findOne({ _id: last.to_id })) });
 }));
 
@@ -596,6 +596,7 @@ app.use((e, _req, res, _next) => {
 try {
   const name = await connect();
   await loadSettings();
+  await refreshStaff();
   console.log(`[base de données] MongoDB connecté (base « ${name} »)`);
 } catch (e) {
   console.error("\n[base de données] impossible de démarrer :", e.message);

@@ -65,6 +65,14 @@ export default function Boutique() {
     <section className="page narrow-page">
       <Top title="Boutique & Premium" />
 
+      {b.staff && (
+        <div className="panel premium on">
+          <div className="pr-head"><Icon n="star" fill size={22} /><h3>Compte équipe</h3></div>
+          <p>Tout est offert : Premium, coups de cœur illimités, profil mis en avant et badge vérifié. Rien n'est payant pour vous.</p>
+        </div>
+      )}
+      {!b.staff && <>
+
       <div className={`panel premium ${b.premium ? "on" : ""}`}>
         <div className="pr-head"><Icon n="star" fill size={22} /><h3>{b.premium ? (b.on_trial ? "Essai gratuit en cours" : "Premium actif") : "Premium terminé"}</h3></div>
         {b.premium
@@ -121,6 +129,7 @@ export default function Boutique() {
           {orders.map((o) => <div key={o.id} className="kv"><span>{new Date(o.at).toLocaleDateString("fr-FR")} · {o.label}</span><b>{o.status === "paid" ? fcfa(o.amount) : "en attente"}</b></div>)}
         </div>
       )}
+      </>}
     </section>
   );
 }

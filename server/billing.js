@@ -28,18 +28,33 @@ export const priceOf = (id) => settings().prices[id] ?? PRODUCTS[id].amount;
 // ───── État Premium d'un membre ─────
 export const trialEnds = (u) => (u.created_at || 0) + trialDays() * DAY;
 export const premiumEnds = (u) => Math.max(trialEnds(u), u.premium_until || 0);
-export const isPremium = (u) => Date.now() < premiumEnds(u);
+// Équipe (administrateurs) : tout est offert sur le site client, rien n'est payant pour eux.
+// Équipe = adresses de ADMIN_EMAILS + comptes actifs de l'espace administrateur (liste rafraîchie chaque minute).
+let staff = new Set();
+export async function refreshStaff() {
+  try {
+    const env = (process.env.ADMIN_EMAILS || "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    const rows = await col.admin_users.find({ active: true }, { projection: { email: 1 } }).toArray();
+    staff = new Set([...env, ...rows.map((r) => String(r.email || "").toLowerCase())].filter(Boolean));
+    // Badge « vérifié » et profil mis en avant en permanence pour l'équipe (visibles des autres membres)
+    if (staff.size) await col.users.updateMany({ email: { $in: [...staff] } }, { $set: { verified: true, verify_paid: true, boost_until: Date.now() + 365 * DAY } });
+  } catch {}
+}
+setInterval(refreshStaff, 60000).unref?.();
+export const isStaff = (u) => !!u?.email && staff.has(String(u.email).toLowerCase());
+export const isPremium = (u) => isStaff(u) || Date.now() < premiumEnds(u);
 
 export function billingInfo(u) {
   const now = Date.now();
   return {
+    staff: isStaff(u),
     premium: isPremium(u),
-    on_trial: now < trialEnds(u) && now >= (u.premium_until || 0),
+    on_trial: !isStaff(u) && now < trialEnds(u) && now >= (u.premium_until || 0),
     trial_ends: trialEnds(u),
     premium_until: premiumEnds(u),
-    hearts: u.hearts || 0,
-    boost_until: u.boost_until && u.boost_until > now ? u.boost_until : null,
-    verified: !!u.verified,
+    hearts: isStaff(u) ? 999 : u.hearts || 0,
+    boost_until: isStaff(u) ? now + 30 * DAY : u.boost_until && u.boost_until > now ? u.boost_until : null,
+    verified: !!u.verified || isStaff(u),
     verify_paid: !!u.verify_paid,
     verification: u.verified ? "approved" : u.verification || "none",
     verification_note: u.verification_note || "",
@@ -177,6 +192,7 @@ export function mountBilling(app, { auth, ready, h, err, clean, publicUrl, prod,
     if (!p) return err(res, 400, "Produit inconnu.");
     if (!fedaEnabled() && !SIMULATE) return err(res, 503, "Le paiement n'est pas encore disponible. Réessaie bientôt.");
     const u = req.user;
+    if (isStaff(u)) return err(res, 409, "Compte équipe : tout est déjà offert, rien à payer.");
     if (product === "verif" && u.verified) return err(res, 409, "Votre profil est déjà vérifié.");
     if (product === "verif" && u.verify_paid) return err(res, 409, "Vous avez déjà payé la vérification : envoyez vos pièces.");
     if (!baseUrl(req)) return err(res, 500, "PUBLIC_URL n'est pas configuré.");
