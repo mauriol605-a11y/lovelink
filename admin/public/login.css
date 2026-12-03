@@ -163,3 +163,31 @@
 .lg4 .btn:disabled{opacity:.7}
 .lg4 .msg{margin:0 0 1.1rem;padding:.65rem .8rem;border-radius:6px;font-size:.85rem;font-weight:600}.lg4 .msg.err{background:#fdecec;color:#a02323;border:1px solid #f1b9b9}.lg4 .msg.ok{background:#f4eaf8;color:var(--ink)}
 .lg4-logo img{border-radius:12px}
+
+/* ===== Mobile : même format que la page de connexion du site client (photo plein écran, colonne centrée, champs en pilule) ===== */
+@media(max-width:900px){
+  .lg4{background:#230C28;color:#fff;display:flex;flex-direction:column;min-height:100dvh}
+  .lg4-photo{position:fixed;inset:0;width:100%;height:100%;clip-path:none;animation:none;background:linear-gradient(180deg,rgb(20 8 28/.5) 0%,rgb(20 8 28/.6) 50%,rgb(20 8 28/.82) 100%),url("/login-bg.jpg") center 55%/cover no-repeat}
+  .lg4 .lg4-slogan,.lg4 .lg4-deco,.lg4 .lg4-dark,.lg4 .lg4-rings{display:none}
+  .lg4-top{position:relative;top:auto;right:auto;z-index:2;justify-content:center;padding:28px 0 0;gap:.7rem}
+  .lg4-logo{width:3.2rem;height:3.2rem;padding:.2rem;border-radius:1rem;background:#fff;box-shadow:0 6px 18px rgb(0 0 0/.3)}
+  .lg4-brand{display:block;color:#fff;font-size:1.5rem;letter-spacing:.04em;text-shadow:0 2px 14px rgb(0 0 0/.35)}
+  .lg4-main{flex:1;justify-content:center;width:100%;max-width:420px;margin:0 auto;padding:24px 24px calc(28px + env(safe-area-inset-bottom,0px));align-items:stretch}
+  .lg4-title,.lg4 h1{text-align:center;color:#fff;font-size:26px;line-height:34px;margin:0 0 10px;letter-spacing:0;text-shadow:0 2px 14px rgb(0 0 0/.3)}
+  .lg4-title br,.lg4 h1 br{display:none}
+  .lg4-sub,.lg4 .sub{max-width:none;margin:0 0 18px;text-align:center;color:rgb(255 255 255/.88);font-size:15px}
+  .lg4-form,.lg4 form{max-width:none}
+  .lg4 label,.lg4 label span,.lg4 .lg4-remember span,.lg4 .lg4-field>label span,.lg4 .field span{color:#fff!important;font-weight:600;font-size:.85rem}
+  .lg4-field input,.lg4 .field input{height:56px;padding:0 20px;border:2px solid transparent;border-radius:999px;background:#ECEFF3;color:#001030;font-size:16px;box-shadow:0 3px 8px rgb(10 31 51/.08)}
+  .lg4-field input:focus,.lg4 .field input:focus{background:#fff;border-color:#00B050;box-shadow:none}
+  .lg4-field input::placeholder{color:#7A8590}
+  .lg4-eye{color:#7A8590;right:.7rem}
+  .lg4-meta{margin:0 0 18px;color:#fff}
+  .lg4-forgot{color:#fff!important;text-decoration:underline}
+  .lg4-remember input{accent-color:#00B050}
+  .lg4-help{background:rgb(255 255 255/.16);color:#fff;border-radius:16px}
+  .lg4-go,.lg4 .btn{height:56px;border-radius:999px;background:linear-gradient(135deg,#00D566,#00A344);font:700 16px 'Poppins','Manrope',sans-serif;box-shadow:0 8px 14px rgb(0 176 80/.28)}
+  .lg4-go:hover,.lg4 .btn:hover{background:linear-gradient(135deg,#00D566,#00A344)}
+  .lg4-copy{align-self:center;margin-top:18px;color:rgb(255 255 255/.7)}
+  .lg4 .msg.ok{background:rgb(255 255 255/.18);color:#fff}
+}

@@ -41,7 +41,7 @@ async function loginView() {
   try { const s = await api('GET', '/api/admin/setup-status'); setup = s.needed; configured = s.configured; } catch {}
   let needCode = false, remembered = ''; try { remembered = localStorage.getItem('ll-admin-email') || ''; } catch {}
   const draw = () => {
-    loginShell(`<h1>${setup ? 'Première<br>configuration' : 'Bon<br>retour'}</h1><p class="sub">${setup ? 'Créez le compte administrateur principal. Seule l’adresse e-mail autorisée sur le serveur peut le faire.' : 'Connectez-vous pour gérer LoveLink.'}</p>
+    loginShell(`<h1>${setup ? 'Première <br>configuration' : 'Bon <br>retour'}</h1><p class="sub">${setup ? 'Créez le compte administrateur principal. Seule l’adresse e-mail autorisée sur le serveur peut le faire.' : 'Connectez-vous pour gérer LoveLink.'}</p>
       ${setup && !configured ? '<div class="msg err">Le serveur n’a pas d’adresse administrateur autorisée (ADMIN_EMAILS).</div>' : ''}
       <form id="f" novalidate><div id="m" aria-live="assertive"></div>
       ${setup ? '<label class="field"><span>Votre nom</span><input name="name" required maxlength="60" autocomplete="name"></label>' : ''}
