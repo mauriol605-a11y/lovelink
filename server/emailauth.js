@@ -76,7 +76,7 @@ export function mountEmailAuth(app, { auth, h, err, clean, limited, setSession, 
       await col.users.updateOne({ _id: user._id }, { $set: { google_id: sub, email_verified: true }, $unset: { verify: "" } });
       user = await col.users.findOne({ _id: user._id });
     } else {
-      if (req.body?.majeur !== true) return err(res, 400, "Confirme que tu as 18 ans ou plus pour créer ton compte.", { need_majeur: true });
+      // Pas de question sur l'âge ici : la date de naissance (18 ans minimum) est demandée à la complétion du profil.
       let referrer = null;
       const refIn = clean(req.body?.referral, 20).toUpperCase();
       if (refIn) { referrer = await col.users.findOne({ ref_code: refIn }, { projection: { _id: 1 } }); if (!referrer) return err(res, 400, "Ce code de parrainage n'existe pas."); }

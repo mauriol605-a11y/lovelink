@@ -97,9 +97,9 @@ export function Register() {
       {d.step === 1 ? (
         <form className="al-form" onSubmit={next} noValidate>
           <Banner>{errors.form}</Banner>
-          <GoogleButton text="signup_with" getExtra={() => ({ majeur: d.majeur, referral: d.referral.trim() || undefined })}
+          <GoogleButton text="signup_with" getExtra={() => ({ referral: d.referral.trim() || undefined })}
             onSuccess={(u) => { sessionStorage.removeItem("ll_register"); setUser(u); goNext(nav, u); }}
-            onError={(m) => setErrors((x) => ({ ...x, form: m, terms: d.majeur ? x.terms : "Coche d'abord la case ci-dessous pour t'inscrire avec Google." }))} />
+            onError={(m) => setErrors((x) => ({ ...x, form: m }))} />
           <PillInput label="Prénom" icon="user" placeholder="Prénom" autoComplete="given-name" maxLength={30} value={d.prenom} onChange={set("prenom")} error={errors.prenom} />
           <PillInput label="Nom" icon="user" placeholder="Nom" autoComplete="family-name" maxLength={30} value={d.nom} onChange={set("nom")} error={errors.nom} />
           <PillInput label="Adresse e-mail" icon="mail" type="email" placeholder="Adresse e-mail" autoComplete="email" value={d.email} onChange={set("email")} error={errors.email} />

@@ -179,15 +179,15 @@
   .lg4-form,.lg4 form{max-width:none}
   .lg4 label,.lg4 label span,.lg4 .lg4-remember span,.lg4 .lg4-field>label span,.lg4 .field span{color:#fff!important;font-weight:600;font-size:.85rem}
   .lg4-field input,.lg4 .field input{height:56px;padding:0 20px;border:2px solid transparent;border-radius:999px;background:#ECEFF3;color:#001030;font-size:16px;box-shadow:0 3px 8px rgb(10 31 51/.08)}
-  .lg4-field input:focus,.lg4 .field input:focus{background:#fff;border-color:#00B050;box-shadow:none}
+  .lg4-field input:focus,.lg4 .field input:focus{background:#fff;border-color:#2F6BFF;box-shadow:none}
   .lg4-field input::placeholder{color:#7A8590}
   .lg4-eye{color:#7A8590;right:.7rem}
   .lg4-meta{margin:0 0 18px;color:#fff}
   .lg4-forgot{color:#fff!important;text-decoration:underline}
-  .lg4-remember input{accent-color:#00B050}
+  .lg4-remember input{accent-color:#2F6BFF}
   .lg4-help{background:rgb(255 255 255/.16);color:#fff;border-radius:16px}
-  .lg4-go,.lg4 .btn{height:56px;border-radius:999px;background:linear-gradient(135deg,#00D566,#00A344);font:700 16px 'Poppins','Manrope',sans-serif;box-shadow:0 8px 14px rgb(0 176 80/.28)}
-  .lg4-go:hover,.lg4 .btn:hover{background:linear-gradient(135deg,#00D566,#00A344)}
+  .lg4-go,.lg4 .btn{height:56px;border-radius:999px;background:linear-gradient(135deg,#4C8DFF,#2250D8);font:700 16px 'Poppins','Manrope',sans-serif;box-shadow:0 8px 14px rgb(47 107 255/.28)}
+  .lg4-go:hover,.lg4 .btn:hover{background:linear-gradient(135deg,#4C8DFF,#2250D8)}
   .lg4-copy{align-self:center;margin-top:18px;color:rgb(255 255 255/.7)}
   .lg4 .msg.ok{background:rgb(255 255 255/.18);color:#fff}
 }
