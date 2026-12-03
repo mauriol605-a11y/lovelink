@@ -191,7 +191,7 @@ export default function Discover() {
   return (
     <section className="discover">
       <div className="d-filters">
-        <div className="chips">{chip("tous", "Tous")}{chip("femmes", "Femmes")}{chip("hommes", "Hommes")}<button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
+        <div className="chips">{user.cherche === "tous" && <>{chip("tous", "Tous")}{chip("femmes", "Femmes")}{chip("hommes", "Hommes")}</>}<button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
         <button className="iconbtn" onClick={() => setFilters(true)} aria-label="Filtres de recherche"><Icon n="sliders" size={22} />{(ville || envie) && <span className="bell-dot" />}</button>
       </div>
 

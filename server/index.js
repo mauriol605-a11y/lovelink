@@ -382,7 +382,8 @@ app.get("/uploads/:name", h(async (req, res) => {
 app.get("/api/discover", auth, ready, h(async (req, res) => {
   const me = req.user;
   const { ville, envie } = req.query;
-  const who = CHERCHE.includes(req.query.genre) ? req.query.genre : me.cherche;
+  // Strict : on ne montre que le genre recherché. Le filtre Femmes/Hommes ne peut que restreindre un « tous ».
+  const who = me.cherche === "tous" && CHERCHE.includes(req.query.genre) ? req.query.genre : me.cherche;
   const want = { hommes: ["homme"], femmes: ["femme"], tous: GENRES }[who];
   const myAge = ageFrom(me.birth_date);
   const swiped = (await col.swipes.find({ from_id: me._id }, { projection: { to_id: 1 } }).toArray()).map((s) => s.to_id);
@@ -402,7 +403,7 @@ app.get("/api/discover", auth, ready, h(async (req, res) => {
   const rows = await col.users.find(filter).sort({ created_at: -1 }).limit(300).toArray();
   const favs = new Set((await col.favorites.find({ user_id: me._id }).toArray()).map((f) => sid(f.target_id)));
   const list = rows
-    .filter((u) => u.cherche === "tous" || (u.cherche === "hommes" && me.genre === "homme") || (u.cherche === "femmes" && me.genre === "femme") || me.genre === "autre")
+    .filter((u) => u.cherche === "tous" || (u.cherche === "hommes" && me.genre === "homme") || (u.cherche === "femmes" && me.genre === "femme"))
     .filter((u) => myAge >= u.age_min && myAge <= u.age_max)
     // Ordre : profils « boostés », puis ceux qui m'ont envoyé un coup de cœur, puis ma ville
     .sort((a, b) => {
