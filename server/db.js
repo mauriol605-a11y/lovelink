@@ -44,6 +44,9 @@ export const getClient = () => client;
 
 // Index créés (une seule fois) au démarrage : unicité, rapidité des recherches et expiration automatique des sessions.
 export async function ensureIndexes() {
+  // Anciens objectifs (« Du fun », « Du flirt »…) remplacés par la nouvelle liste.
+  for (const [ancien, nouveau] of Object.entries({ "Du fun": "Sortir et partager des moments", "Du flirt": "Faire connaissance", "Plus si affinités": "Une relation sérieuse", "Discret": "Faire connaissance" }))
+    await col.users.updateMany({ envie: ancien }, { $set: { envie: nouveau } }).catch(() => {});
   await col.admin_users.dropIndex("username_1").catch(() => {}); // ancien index créé par erreur pendant le développement
   await Promise.all([
     col.users.createIndex({ email: 1 }, { unique: true }),

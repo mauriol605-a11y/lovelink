@@ -84,7 +84,7 @@ export function mountEmailAuth(app, { auth, h, err, clean, limited, setSession, 
       const { salt, hash } = hashPassword(crypto.randomBytes(24).toString("hex")); // pas de mot de passe : l'accès se fait par Google ou « mot de passe oublié »
       const now = Date.now();
       const doc = {
-        email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null, genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt",
+        email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null, genre: "", cherche: "tous", ville: "", quartier: "", envie: "Faire connaissance",
         bio: "", interests: [], photos: [], age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now, hearts: welcomeHearts(), referred_by: referrer?._id ?? null,
         google_id: sub, email_verified: true,
       };

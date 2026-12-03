@@ -29,9 +29,12 @@ const SITE = {
 };
 
 const VILLES = ["Cotonou", "Abomey-Calavi", "Porto-Novo", "Parakou", "Bohicon", "Ouidah", "Natitingou", "Autre"];
-const ENVIES = ["Du fun", "Du flirt", "Plus si affinités", "Discret"];
-const GENRES = ["homme", "femme", "autre"];
-const CHERCHE = ["hommes", "femmes", "tous"];
+const ENVIES = ["Une relation sérieuse", "En vue du mariage", "Faire connaissance", "Sortir et partager des moments", "Des amitiés sincères"];
+// Anciennes valeurs, converties au démarrage (voir ensureIndexes) ; gardées ici pour filtrer sans erreur.
+export const ENVIES_ANCIENNES = { "Du fun": "Sortir et partager des moments", "Du flirt": "Faire connaissance", "Plus si affinités": "Une relation sérieuse", "Discret": "Faire connaissance" };
+const GENRES = ["homme", "femme"];
+const GENRES_ANCIENS = ["homme", "femme", "autre"]; // anciens comptes uniquement
+const CHERCHE = ["hommes", "femmes"];
 const DAY = 86400000;
 
 const app = express();
@@ -175,7 +178,7 @@ app.post("/api/auth/register", h(async (req, res) => {
   }
   const doc = {
     email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null,
-    genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt", bio: "", interests: [], photos: [],
+    genre: "", cherche: "tous", ville: "", quartier: "", envie: "Faire connaissance", bio: "", interests: [], photos: [],
     age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now,
     hearts: welcomeHearts(), referred_by: referrer?._id ?? null, email_verified: !verificationActive(emailEnabled, PROD),
   };
@@ -283,6 +286,7 @@ app.put("/api/me", auth, h(async (req, res) => {
     if (!cur.profile_done && (cur.photos || []).length < 3) return err(res, 400, "Ajoute 3 photos pour terminer ton profil.");
     if (!birth) return err(res, 400, "Indique ta date de naissance.");
     if (!genre) return err(res, 400, "Indique ton genre.");
+    if (!CHERCHE.includes(cherche)) return err(res, 400, "Indique si tu souhaites rencontrer un homme ou une femme.");
     if (!ville) return err(res, 400, "Indique ta localisation.");
     done = true;
   }
@@ -383,9 +387,8 @@ app.get("/uploads/:name", h(async (req, res) => {
 app.get("/api/discover", auth, ready, h(async (req, res) => {
   const me = req.user;
   const { ville, envie } = req.query;
-  // Strict : on ne montre que le genre recherché. Le filtre Femmes/Hommes ne peut que restreindre un « tous ».
-  const who = me.cherche === "tous" && CHERCHE.includes(req.query.genre) ? req.query.genre : me.cherche;
-  const want = { hommes: ["homme"], femmes: ["femme"], tous: GENRES }[who];
+  // Strict : on ne montre que le genre recherché (« tous » n'existe plus que sur d'anciens comptes).
+  const want = { hommes: ["homme"], femmes: ["femme"] }[me.cherche] || GENRES_ANCIENS;
   const myAge = ageFrom(me.birth_date);
   const swiped = (await col.swipes.find({ from_id: me._id }, { projection: { to_id: 1 } }).toArray()).map((s) => s.to_id);
   const exclude = [me._id, ...swiped, ...(await blockedIds(me._id))];
@@ -396,7 +399,7 @@ app.get("/api/discover", auth, ready, h(async (req, res) => {
   // Filtres de ville et d'envie : réservés à Premium (essai gratuit compris)
   if (isPremium(me)) {
     if (VILLES.includes(ville)) filter.ville = ville;
-    if (ENVIES.includes(envie)) filter.envie = envie;
+    if (ENVIES.includes(envie)) filter.envie = { $in: [envie, ...Object.keys(ENVIES_ANCIENNES).filter((k) => ENVIES_ANCIENNES[k] === envie)] };
   }
   if (req.query.verifie === "1") filter.verified = true;
   const now = Date.now();

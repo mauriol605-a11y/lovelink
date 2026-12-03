@@ -6,12 +6,10 @@ import { Icon } from "./ui.jsx";
 export const GENRE_OPTS = [
   { value: "homme", label: "Un homme" },
   { value: "femme", label: "Une femme" },
-  { value: "autre", label: "Autre" },
 ];
 export const CHERCHE_OPTS = [
-  { value: "femmes", label: "Des femmes" },
-  { value: "hommes", label: "Des hommes" },
-  { value: "tous", label: "Tout le monde" },
+  { value: "femmes", label: "Une femme" },
+  { value: "hommes", label: "Un homme" },
 ];
 
 export default function Select({ value, onChange, options, placeholder = "Sélectionner", onBlur, label }) {

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mascottes LoveLink</title>
+<style>
+body{margin:0;background:#FBF5EC;font-family:Georgia,serif;color:#2B1A2F}
+h1{text-align:center;color:#4B1E5E;margin:28px 12px 4px}
+p.sub{text-align:center;margin:0 12px 24px;color:#7D6B78;font-family:system-ui,sans-serif}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:980px;margin:0 auto;padding:0 16px 32px}
+.card{background:#FFFDF9;border:1px solid #E8DBC8;border-radius:16px;padding:12px;text-align:center}
+.card b{display:block;color:#4B1E5E;font-family:system-ui,sans-serif;margin-top:4px}
+.card span{font:13px system-ui,sans-serif;color:#7D6B78}
+svg{width:100%;height:auto;display:block}
+.meet{text-align:center;padding:8px 16px 32px}
+.meet svg{width:300px;max-width:90%;margin:auto}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+.bob{animation:bob .5s ease-in-out infinite}
+.bob2{animation:bob .5s ease-in-out infinite .25s}
+.run{animation:run 2.4s cubic-bezier(.4,0,.6,1) infinite}
+.hug{animation:hug 2.4s ease-in-out infinite}
+.hugr{animation:hugr 2.4s ease-in-out infinite}
+.rise{animation:rise 2.4s ease-out infinite}
+.rise.d1{animation-delay:.4s}.rise.d2{animation-delay:.8s}
+.pop{animation:pop 1.6s ease-in-out infinite}
+.mail{animation:mail 2.2s ease-in-out infinite}
+.look{animation:look 3s ease-in-out infinite}
+.jump{animation:jump .9s ease-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes run{0%{transform:translateX(-34px)}70%,100%{transform:translateX(18px)}}
+@keyframes hug{0%,15%{transform:translateX(-14px)}50%,85%{transform:translateX(12px)}100%{transform:translateX(-14px)}}
+@keyframes hugr{0%,15%{transform:translateX(14px)}50%,85%{transform:translateX(-12px)}100%{transform:translateX(14px)}}
+@keyframes rise{0%{transform:translateY(0) scale(.4);opacity:0}20%{opacity:1}100%{transform:translateY(-34px) scale(1);opacity:0}}
+@keyframes pop{0%,100%{transform:scale(1)}50%{transform:scale(1.18)}}
+@keyframes mail{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(78px,-10px) scale(1);opacity:0}}
+@keyframes look{0%,100%{transform:translateX(-10px)}50%{transform:translateX(10px)}}
+@keyframes jump{0%,100%{transform:translateY(0)}40%{transform:translateY(-22px)}}
+</style></head><body>
+<h1>Kofi et Ami</h1>
+<p class="sub">Les mascottes originales de LoveLink, animées selon l'événement</p>
+
+<svg width="0" height="0" style="position:absolute"><defs>
+<path id="heart" d="M0 5C-9-3-5-11 0-5.500 5-11 9-3 0 5Z" fill="#D6384F"/>
+<g id="kofi">
+<path d="M70 82C92 80 92 56 80 52" stroke="#F2C46A" stroke-width="9" stroke-linecap="round" fill="none"/>
+<ellipse cx="50" cy="74" rx="22" ry="19" fill="#F2C46A"/>
+<ellipse cx="50" cy="78" rx="12" ry="12" fill="#FFE9B8"/>
+<ellipse cx="34" cy="92" rx="9" ry="5.500" fill="#F2C46A"/><ellipse cx="66" cy="92" rx="9" ry="5.500" fill="#F2C46A"/>
+<ellipse cx="29" cy="72" rx="6" ry="10" fill="#F2C46A" transform="rotate(14 29 72)"/><ellipse cx="71" cy="72" rx="6" ry="10" fill="#F2C46A" transform="rotate(-14 71 72)"/>
+<circle cx="29" cy="30" r="9" fill="#F2C46A"/><circle cx="71" cy="30" r="9" fill="#F2C46A"/>
+<circle cx="29" cy="31" r="4.500" fill="#C4553A"/><circle cx="71" cy="31" r="4.500" fill="#C4553A"/>
+<ellipse cx="50" cy="45" rx="29" ry="25" fill="#F2C46A"/>
+<g fill="#4B1E5E"><ellipse cx="42" cy="27" rx="2.600" ry="3.600"/><ellipse cx="50" cy="24" rx="2.600" ry="3.600"/><ellipse cx="58" cy="27" rx="2.600" ry="3.600"/><circle cx="26" cy="46" r="2.300"/><circle cx="74" cy="46" r="2.300"/><circle cx="34" cy="65" r="2.200"/><circle cx="62" cy="69" r="2.200"/><circle cx="44" cy="72" r="1.800"/></g>
+<circle cx="40" cy="43" r="3.800" fill="#2B1A2F"/><circle cx="60" cy="43" r="3.800" fill="#2B1A2F"/>
+<circle cx="41.200" cy="41.800" r="1.300" fill="#fff"/><circle cx="61.200" cy="41.800" r="1.300" fill="#fff"/>
+<circle cx="32" cy="52" r="4.500" fill="#F4A38A" opacity=".75"/><circle cx="68" cy="52" r="4.500" fill="#F4A38A" opacity=".75"/>
+<ellipse cx="50" cy="52" rx="8.500" ry="6" fill="#FFE9B8"/>
+<ellipse cx="50" cy="49.500" rx="3" ry="2" fill="#4B1E5E"/>
+<path d="M50 51.500v2.500M45.500 55.500q4.500 4 9 0" stroke="#4B1E5E" stroke-width="1.600" stroke-linecap="round" fill="none"/>
+<path d="M36 70h28l-3 7H39z" fill="#2E7D5B"/><path d="M38 72h24" stroke="#C8963A" stroke-width="1.800" stroke-dasharray="3 2"/>
+</g>
+<g id="ami">
+<path d="M30 82C8 80 8 56 20 52" stroke="#E9A58B" stroke-width="9" stroke-linecap="round" fill="none"/>
+<ellipse cx="50" cy="74" rx="22" ry="19" fill="#E9A58B"/>
+<ellipse cx="50" cy="78" rx="12" ry="12" fill="#FBD9C8"/>
+<ellipse cx="34" cy="92" rx="9" ry="5.500" fill="#E9A58B"/><ellipse cx="66" cy="92" rx="9" ry="5.500" fill="#E9A58B"/>
+<ellipse cx="29" cy="72" rx="6" ry="10" fill="#E9A58B" transform="rotate(14 29 72)"/><ellipse cx="71" cy="72" rx="6" ry="10" fill="#E9A58B" transform="rotate(-14 71 72)"/>
+<circle cx="29" cy="30" r="9" fill="#E9A58B"/><circle cx="71" cy="30" r="9" fill="#E9A58B"/>
+<circle cx="29" cy="31" r="4.500" fill="#C4553A"/><circle cx="71" cy="31" r="4.500" fill="#C4553A"/>
+<ellipse cx="50" cy="45" rx="29" ry="25" fill="#E9A58B"/>
+<g fill="#4B1E5E"><ellipse cx="42" cy="27" rx="2.600" ry="3.600"/><ellipse cx="50" cy="24" rx="2.600" ry="3.600"/><ellipse cx="58" cy="27" rx="2.600" ry="3.600"/><circle cx="26" cy="46" r="2.300"/><circle cx="74" cy="46" r="2.300"/><circle cx="34" cy="65" r="2.200"/><circle cx="62" cy="69" r="2.200"/></g>
+<circle cx="40" cy="43" r="3.800" fill="#2B1A2F"/><circle cx="60" cy="43" r="3.800" fill="#2B1A2F"/>
+<circle cx="41.200" cy="41.800" r="1.300" fill="#fff"/><circle cx="61.200" cy="41.800" r="1.300" fill="#fff"/>
+<path d="M35.500 40.500l-3-2M64.500 40.500l3-2" stroke="#2B1A2F" stroke-width="1.500" stroke-linecap="round"/>
+<circle cx="32" cy="52" r="4.500" fill="#D6384F" opacity=".45"/><circle cx="68" cy="52" r="4.500" fill="#D6384F" opacity=".45"/>
+<ellipse cx="50" cy="52" rx="8.500" ry="6" fill="#FBD9C8"/>
+<ellipse cx="50" cy="49.500" rx="3" ry="2" fill="#4B1E5E"/>
+<path d="M50 51.500v2.500M45.500 55.500q4.500 4 9 0" stroke="#4B1E5E" stroke-width="1.600" stroke-linecap="round" fill="none"/>
+<path d="M24 28q26-24 52 0q-6-4-26-4t-26 4z" fill="#D6384F"/>
+<path d="M30 26q20-14 40 0" stroke="#C8963A" stroke-width="1.800" stroke-dasharray="3 2.500" fill="none"/>
+<circle cx="76" cy="22" r="5.500" fill="#C8963A"/><circle cx="76" cy="22" r="2.400" fill="#FBF5EC"/>
+<path d="M36 70h28l-3 7H39z" fill="#C8963A"/><path d="M38 72h24" stroke="#4B1E5E" stroke-width="1.800" stroke-dasharray="3 2"/>
+</g>
+</defs></svg>
+
+<div class="grid">
+
+<div class="card"><svg viewBox="0 0 260 150" role="img" aria-label="Kofi court vers Ami">
+<ellipse cx="130" cy="136" rx="100" ry="6" fill="#E8DBC8"/>
+<g class="run"><g class="bob"><g transform="translate(14 28) scale(.95)"><use href="#kofi"/></g></g></g>
+<g class="bob2"><g transform="translate(150 28) scale(.95)"><use href="#ami"/></g></g>
+<g class="rise"><g transform="translate(140 40)"><use href="#heart"/></g></g>
+<g class="rise d1"><g transform="translate(225 36) scale(.8)"><use href="#heart"/></g></g>
+<g class="rise d2"><g transform="translate(150 28) scale(.7)"><use href="#heart"/></g></g>
+</svg><b>Chargement</b><span>Kofi court vers Ami</span></div>
+
+<div class="card"><svg viewBox="0 0 260 150" role="img" aria-label="Kofi et Ami se font un câlin">
+<ellipse cx="130" cy="136" rx="80" ry="6" fill="#E8DBC8"/>
+<g class="hug"><g class="bob"><g transform="translate(54 28) scale(.95)"><use href="#kofi"/></g></g></g>
+<g class="hugr"><g class="bob2"><g transform="translate(110 28) scale(.95)"><use href="#ami"/></g></g></g>
+<g class="rise"><g transform="translate(122 36) scale(1.300)"><use href="#heart"/></g></g>
+<g class="rise d1"><g transform="translate(96 40)"><use href="#heart"/></g></g>
+<g class="rise d2"><g transform="translate(150 40)"><use href="#heart"/></g></g>
+</svg><b>Nouveau match</b><span>Câlin et cœurs</span></div>
+
+<div class="card"><svg viewBox="0 0 260 150" role="img" aria-label="Kofi envoie un message à Ami">
+<ellipse cx="130" cy="136" rx="100" ry="6" fill="#E8DBC8"/>
+<g class="bob"><g transform="translate(14 28) scale(.95)"><use href="#kofi"/></g></g>
+<g class="bob2"><g transform="translate(150 28) scale(.95)"><use href="#ami"/></g></g>
+<g class="mail"><g transform="translate(96 62)"><rect x="-13" y="-9" width="26" height="18" rx="3" fill="#FFFDF9" stroke="#4B1E5E" stroke-width="2"/><path d="M-13-8l13 10 13-10" stroke="#4B1E5E" stroke-width="2" fill="none"/><g transform="translate(9 -9) scale(.55)"><use href="#heart"/></g></g></g>
+</svg><b>Nouveau message</b><span>Kofi envoie un mot à Ami</span></div>
+
+<div class="card"><svg viewBox="0 0 260 150" role="img" aria-label="Kofi cherche Ami">
+<ellipse cx="130" cy="136" rx="100" ry="6" fill="#E8DBC8"/>
+<g class="look"><g transform="translate(80 28) scale(.95)"><use href="#kofi"/></g></g>
+<g transform="translate(150 12)" fill="#4B1E5E" font-family="Georgia,serif" font-weight="700" font-size="30"><text class="pop" x="60" y="10" style="transform-box:fill-box;transform-origin:center">?</text><text class="pop" x="-10" y="22" font-size="22" style="transform-box:fill-box;transform-origin:center;animation-delay:.4s">?</text></g>
+</svg><b>Aucun profil</b><span>Kofi cherche, rien pour l'instant</span></div>
+
+<div class="card"><svg viewBox="0 0 260 150" role="img" aria-label="Kofi et Ami sautent de joie">
+<ellipse cx="130" cy="136" rx="100" ry="6" fill="#E8DBC8"/>
+<g class="jump"><g transform="translate(54 28) scale(.95)"><use href="#kofi"/></g></g>
+<g class="jump" style="animation-delay:.2s"><g transform="translate(116 28) scale(.95)"><use href="#ami"/></g></g>
+<g class="rise"><g transform="translate(60 30)"><use href="#heart"/></g></g>
+<g class="rise d1"><g transform="translate(200 30)"><use href="#heart"/></g></g>
+</svg><b>Inscription réussie</b><span>Bienvenue sur LoveLink</span></div>
+
+</div>
+
+<div class="meet"><svg viewBox="0 0 200 200" role="img" aria-label="Kofi et Ami dans le logo">
+<circle cx="100" cy="100" r="96" fill="#4B1E5E"/><circle cx="100" cy="100" r="92" fill="#F2C46A"/>
+<g transform="translate(18 52) scale(.95)"><use href="#kofi"/></g>
+<g transform="translate(88 52) scale(.95)" ><use href="#ami"/></g>
+<g class="pop" style="transform-box:fill-box;transform-origin:center"><g transform="translate(100 44) scale(1.600)"><use href="#heart"/></g></g>
+</svg></div>
+</body></html>

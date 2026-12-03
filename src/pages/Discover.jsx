@@ -164,7 +164,6 @@ export default function Discover() {
   const { user, say, refreshUser } = useAuth();
   const { refresh } = useData();
   const [users, setUsers] = useState(null);
-  const [genre, setGenre] = useState("");     // "" = selon mes préférences
   const [ville, setVille] = useState("");
   const [envie, setEnvie] = useState("");
   const [verifie, setVerifie] = useState(false);
@@ -177,21 +176,20 @@ export default function Discover() {
   useEffect(() => {
     let alive = true;
     setUsers(null); setEmpty(false);
-    api.discover({ genre: genre || user.cherche, ville, envie, verifie: verifie ? "1" : "" }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
+    api.discover({ ville, envie, verifie: verifie ? "1" : "" }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
     return () => { alive = false; };
-  }, [genre, ville, envie, verifie, round, say, user.cherche]);
+  }, [ville, envie, verifie, round, say]);
 
   const onSwipe = useCallback((u, kind, heart) => {
     api.swipe(u.id, kind, heart).then((d) => { if (d.match) setMatch(d.user); refresh(); if (heart) refreshUser(); }).catch((e) => say(e.message));
   }, [refresh, refreshUser, say]);
   const onEmpty = useCallback(() => setEmpty(true), []);
   const none = users && (users.length === 0 || empty);
-  const chip = (k, label) => <button className={`chip ${(genre || "tous") === k ? "on" : ""}`} onClick={() => setGenre(k === "tous" && user.cherche === "tous" ? "" : k)}>{label}</button>;
 
   return (
     <section className="discover">
       <div className="d-filters">
-        <div className="chips">{user.cherche === "tous" && <>{chip("tous", "Tous")}{chip("femmes", "Femmes")}{chip("hommes", "Hommes")}</>}<button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
+        <div className="chips"><button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
         <button className="iconbtn" onClick={() => setFilters(true)} aria-label="Filtres de recherche"><Icon n="sliders" size={22} />{(ville || envie) && <span className="bell-dot" />}</button>
       </div>
 
@@ -202,7 +200,7 @@ export default function Discover() {
           <div className="empty-ic"><Icon n="users" size={40} /></div>
           <h2>Plus personne à découvrir</h2>
           <p>Élargissez vos filtres ou ajustez votre tranche d'âge dans les paramètres. Revenez bientôt : dès que de nouveaux membres s'inscrivent, ils apparaissent ici.</p>
-          <button className="btn" onClick={() => { setGenre(""); setVille(""); setEnvie(""); setVerifie(false); setRound((n) => n + 1); }}>Actualiser</button>
+          <button className="btn" onClick={() => { setVille(""); setEnvie(""); setVerifie(false); setRound((n) => n + 1); }}>Actualiser</button>
         </div>
       )}
 

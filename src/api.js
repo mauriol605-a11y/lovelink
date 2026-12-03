@@ -91,5 +91,5 @@ export function resizeImage(file, max = 1200) {
 }
 
 export const VILLES = ["Cotonou", "Abomey-Calavi", "Porto-Novo", "Parakou", "Bohicon", "Ouidah", "Natitingou", "Autre"];
-export const ENVIES = ["Du fun", "Du flirt", "Plus si affinités", "Discret"];
+export const ENVIES = ["Une relation sérieuse", "En vue du mariage", "Faire connaissance", "Sortir et partager des moments", "Des amitiés sincères"];
 export const INTERESTS = ["Voyage", "Musique", "Sport", "Cinéma", "Cuisine", "Danse", "Lecture", "Mode", "Plage", "Sorties", "Soirées", "Jeux vidéo", "Photographie", "Art", "Fitness", "Humour", "Nature"];
