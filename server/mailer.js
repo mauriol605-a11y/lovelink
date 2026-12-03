@@ -8,7 +8,7 @@ const PROD = process.env.NODE_ENV === "production" || process.argv.includes("--p
 //  1. SMTP_HOST défini  -> vrais e-mails (Brevo, Mailjet, Gmail, OVH, Amazon SES, Postmark…)
 //  2. MAIL_OUTBOX_DIR   -> chaque e-mail est écrit dans un fichier .json (tests, préproduction)
 //  3. rien              -> aucun e-mail envoyé (en développement, le lien est affiché dans la console du serveur)
-export const emailEnabled = () => !!(process.env.SMTP_HOST || process.env.MAIL_OUTBOX_DIR);
+export const emailEnabled = () => !!(process.env.BREVO_API_KEY || process.env.SMTP_HOST || process.env.MAIL_OUTBOX_DIR);
 
 let transport = null;
 function smtp() {
@@ -26,6 +26,17 @@ function smtp() {
 export async function sendMail({ to, subject, text, html }) {
   const siteName = process.env.SITE_NAME || "LoveLink";
   const from = process.env.MAIL_FROM || `${siteName} <no-reply@localhost>`;
+  if (process.env.BREVO_API_KEY) { // Brevo : API d'envoi transactionnel (https://developers.brevo.com/reference/sendtransacemail)
+    const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from);
+    const sender = m ? { name: m[1].trim() || siteName, email: m[2].trim() } : { name: siteName, email: from.trim() };
+    const r = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: { "api-key": process.env.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ sender, to: [{ email: to }], subject, textContent: text, ...(html && { htmlContent: html }) }),
+    });
+    if (!r.ok) throw new Error(`Brevo a répondu ${r.status} : ${(await r.text().catch(() => "")).slice(0, 200)}`);
+    return { sent: true };
+  }
   if (process.env.SMTP_HOST) {
     await smtp().sendMail({ from, to, subject, text, html });
     return { sent: true };

@@ -19,6 +19,7 @@ async function call(method, url, body) {
     if (res.status === 401 && !url.startsWith("/api/auth/") && url !== "/api/me/password" && !(method === "DELETE" && url === "/api/me")) onUnauthorized();
     const e = new Error(data.error || "Une erreur est survenue.");
     e.status = res.status;
+    e.data = data;
     throw e;
   }
   return data;
@@ -49,6 +50,10 @@ export const api = {
   matches: () => call("GET", "/api/matches"),
   messages: (id, after = 0) => call("GET", `/api/messages/${id}?after=${after}`),
   send: (id, body) => call("POST", `/api/messages/${id}`, { body }),
+  // vérification par code et Google
+  verifyCode: (code) => call("POST", "/api/auth/verify", { code }),
+  resendCode: () => call("POST", "/api/auth/resend"),
+  google: (b) => call("POST", "/api/auth/google", b),
   // boutique, paiements, vérification, parrainage
   billing: () => call("GET", "/api/billing"),
   orders: () => call("GET", "/api/pay/orders"),

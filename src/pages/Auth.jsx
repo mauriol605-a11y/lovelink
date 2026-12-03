@@ -1,24 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth } from "../context.jsx";
-import { Btn, EMAIL_RE, Field, Icon, PasswordInput, Split, useDraft, useSiteConfig } from "../ui.jsx";
+import { AuthStage, Btn, EMAIL_RE, Field, Icon, PasswordInput, useDraft, useSiteConfig } from "../ui.jsx";
+import GoogleButton from "../GoogleButton.jsx";
 
-function Frame({ title, sub, tab, img, pos, quote, cite, children }) {
-  return (
-    <Split img={img} pos={pos} quote={quote} cite={cite}>
-      <h1>{title}</h1>
-      <p className="sub">{sub}</p>
-      {tab && (
-        <div className="tabs" role="tablist">
-          <Link to="/connexion" className={tab === "login" ? "on" : ""}>Connexion</Link>
-          <Link to="/inscription" className={tab === "register" ? "on" : ""}>Inscription</Link>
-        </div>
-      )}
-      {children}
-    </Split>
-  );
-}
+const TAG = "Des rencontres sincères, au Bénin.";
+// Après connexion ou inscription : vérification de l'e-mail si besoin, sinon l'appli
+const goNext = (nav, user, from) => nav(user.email_verified === false ? "/verification" : from?.startsWith("/app") ? from : "/app", { replace: true });
 
 // ───────── Connexion ─────────
 export function Login() {
@@ -46,78 +35,139 @@ export function Login() {
     try {
       const d = await api.login({ email: f.email.trim(), password: f.password, remember: f.remember });
       setUser(d.user);
-      nav(loc.state?.from?.startsWith("/app") ? loc.state.from : "/app", { replace: true });
+      goNext(nav, d.user, loc.state?.from);
     } catch (er) { setError(er.message); } finally { setBusy(false); }
   }
 
   return (
-    <Frame title="Content de vous revoir" sub="Connectez-vous pour retrouver vos matchs." tab="login" img="/photos/love-silhouette.jpg" pos="42% 55%" quote="« L’amour, ça commence souvent par une simple conversation. »" cite="LoveLink">
+    <AuthStage img="/photos/love-silhouette.jpg" pos="42% 55%" tagline={TAG} kicker="Connexion" title="Content de te revoir" lead="Connecte-toi pour retrouver tes matchs et tes messages.">
       <form onSubmit={submit} noValidate>
-        <Field icon="user" error={show("email")}><input type="email" autoComplete="email" value={f.email} onChange={set("email")} onBlur={blur("email")} placeholder="Adresse e-mail" /></Field>
-        <Field icon="lock" error={show("password")}><PasswordInput value={f.password} onChange={set("password")} onBlur={blur("password")} autoComplete="current-password" placeholder="Mot de passe" /></Field>
+        {error && <p className="banner err" role="alert">{error}</p>}
+        <GoogleButton text="continue_with" onSuccess={(u) => { setUser(u); goNext(nav, u, loc.state?.from); }} onError={setError} />
+        <Field label="Adresse e-mail" error={show("email")}><input type="email" autoComplete="email" value={f.email} onChange={set("email")} onBlur={blur("email")} placeholder="ton@email.com" /></Field>
+        <Field label="Mot de passe" error={show("password")}><PasswordInput value={f.password} onChange={set("password")} onBlur={blur("password")} autoComplete="current-password" placeholder="Ton mot de passe" /></Field>
         <div className="row-between">
           <label className="check"><input type="checkbox" checked={f.remember} onChange={set("remember")} /><span>Se souvenir de moi</span></label>
           <Link to="/mot-de-passe-oublie" className="link-sm">Mot de passe oublié ?</Link>
         </div>
-        {error && <p className="banner err" role="alert">{error}</p>}
         <Btn loading={busy} className="full">Se connecter <Icon n="chev" size={18} /></Btn>
       </form>
-      <p className="swap">Vous n'avez pas de compte ? <Link to="/inscription">S'inscrire</Link></p>
-    </Frame>
+      <p className="swap">Pas encore de compte ? <Link to="/inscription">Créer un compte</Link></p>
+    </AuthStage>
   );
 }
 
-// ───────── Inscription ─────────
+// ───────── Inscription : 1) qui es-tu ? 2) mot de passe ─────────
 export function Register() {
   const { setUser } = useAuth();
   const nav = useNavigate();
-  // Le nom et l'e-mail sont conservés si l'on revient en arrière ou recharge la page (jamais le mot de passe)
-  const [draft, setDraft] = useDraft("ll_register", { nom: "", email: "" });
   const [qs] = useSearchParams();
-  const [referral, setReferral] = useState((qs.get("ref") || "").toUpperCase());
+  // Le nom, l'e-mail et le code de parrainage sont conservés si l'on revient en arrière (jamais le mot de passe)
+  const [d, setD] = useDraft("ll_register", { nom: "", email: "", referral: (qs.get("ref") || "").toUpperCase(), majeur: false, step: 1 });
   const [pw, setPw] = useState({ password: "", confirm: "" });
-  const [majeur, setMajeur] = useState(false);
   const [touched, setTouched] = useState({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const errs = {
-    nom: draft.nom.trim().length < 2 ? "Indique ton nom complet." : "",
-    email: !draft.email ? "Saisis ton adresse e-mail." : !EMAIL_RE.test(draft.email) ? "Cette adresse e-mail n'a pas l'air correcte." : "",
-    password: pw.password.length < 8 ? "Au moins 8 caractères." : "",
-    confirm: pw.confirm !== pw.password ? "Les mots de passe ne correspondent pas." : !pw.confirm ? "Confirme ton mot de passe." : "",
-    majeur: majeur ? "" : "Tu dois confirmer avoir 18 ans ou plus.",
+  const e1 = {
+    nom: d.nom.trim().length < 2 ? "Indique ton nom complet." : "",
+    email: !d.email ? "Saisis ton adresse e-mail." : !EMAIL_RE.test(d.email) ? "Cette adresse e-mail n'a pas l'air correcte." : "",
+    majeur: d.majeur ? "" : "Tu dois confirmer avoir 18 ans ou plus.",
   };
-  const show = (k) => (touched[k] ? errs[k] : "");
+  const e2 = {
+    password: pw.password.length < 8 ? "Au moins 8 caractères." : "",
+    confirm: !pw.confirm ? "Confirme ton mot de passe." : pw.confirm !== pw.password ? "Les mots de passe ne correspondent pas." : "",
+  };
+  const show = (errs, k) => (touched[k] ? errs[k] : "");
   const blur = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
 
+  function next(e) {
+    e.preventDefault();
+    setTouched({ nom: true, email: true, majeur: true });
+    if (Object.values(e1).some(Boolean)) return;
+    setError(""); setD({ ...d, step: 2 });
+  }
   async function submit(e) {
     e.preventDefault();
-    setTouched({ nom: true, email: true, password: true, confirm: true, majeur: true });
-    if (Object.values(errs).some(Boolean)) return;
+    setTouched({ password: true, confirm: true });
+    if (Object.values(e2).some(Boolean)) return;
     setError(""); setBusy(true);
     try {
-      const d = await api.register({ nom: draft.nom.trim(), email: draft.email.trim(), password: pw.password, majeur: true, referral: referral.trim() || undefined });
-      setUser(d.user);          // la redirection vers « Compléter son profil » se fait automatiquement
-      nav("/profil/completer", { replace: true });
-    } catch (er) { setError(er.message); } finally { setBusy(false); }
+      const r = await api.register({ nom: d.nom.trim(), email: d.email.trim(), password: pw.password, majeur: true, referral: d.referral.trim() || undefined });
+      sessionStorage.removeItem("ll_register");
+      setUser(r.user);
+      goNext(nav, r.user);
+    } catch (er) { setError(er.message); setD({ ...d, step: er.status === 409 || /code de parrainage/i.test(er.message) ? 1 : d.step }); } finally { setBusy(false); }
   }
 
   return (
-    <Frame title="Créer un compte" sub="Rejoignez une communauté qui vous ressemble." tab="register" img="/photos/love-beach-p.jpg" pos="50% 72%" quote="« Chacun cherche à son rythme : le fun, le flirt, ou plus si affinités. »" cite="LoveLink">
-      <form onSubmit={submit} noValidate>
-        <Field icon="user" error={show("nom")}><input autoComplete="name" maxLength={60} value={draft.nom} onChange={(e) => setDraft({ ...draft, nom: e.target.value })} onBlur={blur("nom")} placeholder="Nom complet" /></Field>
-        <Field icon="mail" error={show("email")}><input type="email" autoComplete="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} onBlur={blur("email")} placeholder="Adresse e-mail" /></Field>
-        <Field icon="lock" error={show("password")}><PasswordInput value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} onBlur={blur("password")} autoComplete="new-password" placeholder="Mot de passe" /></Field>
-        <Field icon="lock" error={show("confirm")}><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} onBlur={blur("confirm")} autoComplete="new-password" placeholder="Confirmer le mot de passe" /></Field>
-        <Field icon="gift"><input value={referral} onChange={(e) => setReferral(e.target.value.toUpperCase())} maxLength={12} placeholder="Code de parrainage (facultatif)" autoCapitalize="characters" /></Field>
-        <label className="check mt"><input type="checkbox" checked={majeur} onChange={(e) => setMajeur(e.target.checked)} /><span>J'ai 18 ans ou plus et j'accepte les <Link to="/conditions" target="_blank">conditions d'utilisation</Link>.</span></label>
-        {show("majeur") && <p className="ferr">{show("majeur")}</p>}
+    <AuthStage img="/photos/love-beach-p.jpg" pos="50% 72%" tagline={TAG} kicker={`Inscription · étape ${d.step}/2`} title={d.step === 1 ? "Crée ton compte" : "Choisis un mot de passe"}
+      lead={d.step === 1 ? "Quelques infos et tu rejoins la communauté. 14 jours d'essai gratuit." : "Il protège ton compte. Garde-le pour toi."}>
+      {d.step === 1 ? (
+        <form onSubmit={next} noValidate>
+          {error && <p className="banner err" role="alert">{error}</p>}
+          <GoogleButton text="signup_with" getExtra={() => ({ majeur: d.majeur, referral: d.referral.trim() || undefined })}
+            onSuccess={(u) => { sessionStorage.removeItem("ll_register"); setUser(u); goNext(nav, u); }}
+            onError={(m) => { setTouched((t) => ({ ...t, majeur: true })); setError(m); }} />
+          <Field label="Nom complet" error={show(e1, "nom")}><input autoComplete="name" maxLength={60} value={d.nom} onChange={(e) => setD({ ...d, nom: e.target.value })} onBlur={blur("nom")} placeholder="Prénom et nom" /></Field>
+          <Field label="Adresse e-mail" error={show(e1, "email")}><input type="email" autoComplete="email" value={d.email} onChange={(e) => setD({ ...d, email: e.target.value })} onBlur={blur("email")} placeholder="ton@email.com" /></Field>
+          <Field label="Code de parrainage (facultatif)"><input value={d.referral} onChange={(e) => setD({ ...d, referral: e.target.value.toUpperCase() })} maxLength={12} placeholder="Ex. : LABCD12" autoCapitalize="characters" /></Field>
+          <label className="check mt"><input type="checkbox" checked={d.majeur} onChange={(e) => setD({ ...d, majeur: e.target.checked })} /><span>J'ai 18 ans ou plus et j'accepte les <Link to="/conditions" target="_blank">conditions d'utilisation</Link>.</span></label>
+          {show(e1, "majeur") && <p className="ferr">{show(e1, "majeur")}</p>}
+          <Btn className="full">Continuer <Icon n="chev" size={18} /></Btn>
+        </form>
+      ) : (
+        <form onSubmit={submit} noValidate>
+          {error && <p className="banner err" role="alert">{error}</p>}
+          <Field label="Mot de passe" error={show(e2, "password")}><PasswordInput value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} onBlur={blur("password")} autoComplete="new-password" placeholder="8 caractères minimum" /></Field>
+          <Field label="Confirmer" error={show(e2, "confirm")}><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} onBlur={blur("confirm")} autoComplete="new-password" placeholder="Confirme ton mot de passe" /></Field>
+          <Btn loading={busy} className="full">Créer mon compte <Icon n="chev" size={18} /></Btn>
+          <p className="swap"><a href="#" onClick={(e) => { e.preventDefault(); setD({ ...d, step: 1 }); }}>← Retour</a></p>
+        </form>
+      )}
+      {d.step === 1 && <p className="swap">Déjà inscrit ? <Link to="/connexion">Se connecter</Link></p>}
+    </AuthStage>
+  );
+}
+
+// ───────── Vérification de l'e-mail : code à 6 chiffres ─────────
+export function VerifyEmail() {
+  const { user, setUser, logout, say } = useAuth();
+  const nav = useNavigate();
+  const [code, setCode] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [wait, setWait] = useState(45); // le code vient d'être envoyé : renvoi possible dans un instant
+  const sending = useRef(false);
+
+  useEffect(() => { if (wait <= 0) return; const t = setTimeout(() => setWait((w) => w - 1), 1000); return () => clearTimeout(t); }, [wait]);
+
+  async function verify(value) {
+    if (busy || value.length !== 6) return;
+    setError(""); setBusy(true);
+    try { const d = await api.verifyCode(value); setUser(d.user); say("E-mail vérifié, bienvenue !"); nav("/app", { replace: true }); }
+    catch (er) { setError(er.message); setCode(""); } finally { setBusy(false); }
+  }
+  const onChange = (e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 6); setCode(v); if (v.length === 6) verify(v); };
+
+  async function resend() {
+    if (sending.current || wait > 0) return;
+    sending.current = true; setError("");
+    try { await api.resendCode(); setWait(60); say("Nouveau code envoyé."); }
+    catch (er) { setError(er.message); if (er.status === 429) setWait(Number(er.data?.wait) || 30); } finally { sending.current = false; }
+  }
+
+  return (
+    <AuthStage img="/photos/love-kiss.jpg" pos="38% 40%" tagline={TAG} kicker="Dernière étape" title="Vérifie ton e-mail" lead={<>Nous avons envoyé un code à 6 chiffres à <b>{user.email}</b>. Saisis-le ci-dessous (valable 10 minutes).</>}>
+      <form onSubmit={(e) => { e.preventDefault(); verify(code); }} noValidate>
         {error && <p className="banner err" role="alert">{error}</p>}
-        <Btn loading={busy} className="full">S'inscrire <Icon n="chev" size={18} /></Btn>
+        <input className="otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={6} autoFocus value={code} onChange={onChange} placeholder="••••••" aria-label="Code à 6 chiffres" />
+        <Btn loading={busy} className="full" disabled={code.length !== 6}>Vérifier mon compte <Icon n="check" size={18} /></Btn>
       </form>
-      <p className="swap">Vous avez déjà un compte ? <Link to="/connexion">Se connecter</Link></p>
-    </Frame>
+      <p className="swap">Rien reçu ? Regarde aussi dans les courriers indésirables.<br />
+        <button type="button" className="textlink" onClick={resend} disabled={wait > 0}>{wait > 0 ? `Renvoyer le code dans ${wait} s` : "Renvoyer le code"}</button></p>
+      <p className="swap"><button type="button" className="textlink" onClick={async () => { await logout(); nav("/inscription", { replace: true }); }}>Mauvaise adresse ? Recommencer</button></p>
+    </AuthStage>
   );
 }
 
@@ -137,25 +187,23 @@ export function Forgot() {
   }
 
   return (
-    <Frame title="Mot de passe oublié" sub="Indiquez votre e-mail pour recevoir un lien de réinitialisation." img="/photos/bj-wax.jpg" pos="50% 50%" quote="« Un petit oubli n’a jamais empêché une belle rencontre. »" cite="LoveLink">
+    <AuthStage img="/photos/bj-wax.jpg" pos="50% 50%" tagline={TAG} kicker="Mot de passe" title="Mot de passe oublié" lead="Indique ton e-mail pour recevoir un lien de réinitialisation.">
       {done ? (
         <div className="okbox">
           <Icon n="check" size={26} />
-          <p>Si un compte existe pour <b>{email}</b>, un e-mail contenant un lien valable 1 heure vient de lui être envoyé.</p>
-          <p className="muted small">Rien reçu ? Regardez dans vos courriers indésirables, ou refaites une demande dans quelques minutes.</p>
+          <p>Si un compte existe pour <b>{email}</b>, un e-mail contenant un lien valable 1 heure vient d'être envoyé.</p>
+          <p className="muted small">Rien reçu ? Regarde dans tes courriers indésirables, ou refais une demande dans quelques minutes.</p>
         </div>
       ) : (
         <form onSubmit={submit} noValidate>
-          {!cfg.emailEnabled && (
-            <p className="banner err">L'envoi d'e-mails n'est pas encore activé sur ce site.{cfg.contactEmail ? <> Écrivez-nous à {cfg.contactEmail} pour récupérer votre compte.</> : null}</p>
-          )}
-          <Field icon="mail"><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Adresse e-mail" /></Field>
+          {!cfg.emailEnabled && <p className="banner err">L'envoi d'e-mails n'est pas encore activé sur ce site.{cfg.contactEmail ? <> Écris-nous à {cfg.contactEmail} pour récupérer ton compte.</> : null}</p>}
+          <Field label="Adresse e-mail"><input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ton@email.com" /></Field>
           {error && <p className="banner err" role="alert">{error}</p>}
           <Btn loading={busy} className="full">Envoyer le lien</Btn>
         </form>
       )}
       <p className="swap"><Link to="/connexion">← Retour à la connexion</Link></p>
-    </Frame>
+    </AuthStage>
   );
 }
 
@@ -179,15 +227,15 @@ export function Reset() {
   }
 
   return (
-    <Frame title="Nouveau mot de passe" sub="Choisissez un mot de passe d'au moins 8 caractères." img="/photos/bj-wax.jpg" pos="30% 50%" quote="« On repart sur de bonnes bases. »" cite="LoveLink">
+    <AuthStage img="/photos/bj-wax.jpg" pos="30% 50%" tagline={TAG} kicker="Mot de passe" title="Nouveau mot de passe" lead="Choisis un mot de passe d'au moins 8 caractères.">
       {!token ? <p className="banner err">Lien invalide. <Link to="/mot-de-passe-oublie">Refaire une demande</Link></p> : (
         <form onSubmit={submit} noValidate>
-          <Field icon="lock"><PasswordInput value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} autoComplete="new-password" placeholder="Nouveau mot de passe" /></Field>
-          <Field icon="lock"><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" placeholder="Confirmer le mot de passe" /></Field>
+          <Field label="Nouveau mot de passe"><PasswordInput value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} autoComplete="new-password" placeholder="8 caractères minimum" /></Field>
+          <Field label="Confirmer"><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} autoComplete="new-password" placeholder="Confirme ton mot de passe" /></Field>
           {error && <p className="banner err" role="alert">{error}</p>}
           <Btn loading={busy} className="full">Modifier le mot de passe</Btn>
         </form>
       )}
-    </Frame>
+    </AuthStage>
   );
 }

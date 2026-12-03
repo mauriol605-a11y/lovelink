@@ -21,6 +21,32 @@ export const Logo = ({ size = 34, light = false }) => (
   <span className={`logo ${light ? "light" : ""}`}><LogoMark size={size} light={light} /><b>Love<i>Link</i></b></span>
 );
 
+// Scène de connexion / inscription (modèle Monpermis) : photo plein cadre avec la marque, et panneau de formulaire
+export function AuthStage({ img, pos = "50% 40%", tagline = "Des rencontres sincères, au Bénin.", kicker, title, lead, children }) {
+  return (
+    <main className="astage">
+      <aside className="astage-hero">
+        <div className="astage-media" style={{ backgroundImage: `url(${img})`, backgroundPosition: pos }} aria-hidden="true" />
+        <div className="astage-veil" aria-hidden="true" />
+        <Link to="/" className="astage-copy" aria-label="Accueil LoveLink">
+          <span className="astage-badge astage-st" style={{ "--s": 0 }}><LogoMark size={40} light /></span>
+          <span className="astage-brand astage-st" style={{ "--s": 1 }}>Love<i>Link</i></span>
+          <span className="astage-tag astage-st" style={{ "--s": 2 }}>{tagline}</span>
+        </Link>
+      </aside>
+      <section className="astage-panel">
+        <div className="astage-inner">
+          {kicker && <p className="astage-kicker">{kicker}</p>}
+          <h1 className="astage-title">{title}</h1>
+          {lead && <p className="astage-lead">{lead}</p>}
+          {children}
+        </div>
+      </section>
+    </main>
+  );
+}
+export const OrDivider = ({ children = "ou avec ton e-mail" }) => <div className="or-div"><span>{children}</span></div>;
+
 // Page en deux volets (ordinateur) : photo à gauche, formulaire à droite. Sur mobile : bandeau photo puis formulaire.
 export function Split({ img, pos = "50% 30%", quote, cite, wide = false, children }) {
   return (

@@ -12,6 +12,7 @@ import { cloudinaryEnabled, uploadImage, deleteImage } from "./cloudinary.js";
 import { mountBilling, billingInfo, isPremium, newRefCode, rewardReferral, dropVerifFiles, welcomeHearts, fedaEnabled } from "./billing.js";
 import { loadSettings } from "./settings.js";
 import { mountAdmin } from "./admin/index.js";
+import { mountEmailAuth, issueCode, verificationActive, needsVerification } from "./emailauth.js";
 import { notifyAdmin } from "./admin/events.js";
 
 // Supprime une photo, où qu'elle soit stockée (Cloudinary ou GridFS)
@@ -49,8 +50,8 @@ app.use((req, res, next) => {
   if (PROD) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     res.setHeader("Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data: blob: https://res.cloudinary.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+      "default-src 'self'; img-src 'self' data: blob: https://res.cloudinary.com https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; " +
+      "font-src 'self' https://fonts.gstatic.com; script-src 'self' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
   }
   next();
 });
@@ -72,7 +73,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: "12mb", verify: (req, _res, buf) => { if (req.url.startsWith("/api/pay/webhook")) req.rawBody = buf.toString("utf8"); } }));
 
 // ───────── utilitaires ─────────
-const err = (res, code, message) => res.status(code).json({ error: message });
+const err = (res, code, message, extra = {}) => res.status(code).json({ error: message, ...extra });
 const clean = (s, max) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, max);
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 // Express 4 ne gère pas les erreurs des fonctions asynchrones : on les transmet au gestionnaire d'erreurs.
@@ -113,7 +114,7 @@ function publicUser(u) {
   };
 }
 const privateUser = (u) => ({
-  ...publicUser(u), nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
+  ...publicUser(u), email_verified: u.email_verified !== false, nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
   age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done, ...billingInfo(u),
 });
 
@@ -132,6 +133,7 @@ const auth = h(async (req, res, next) => {
 });
 // Les routes de l'appli (découverte, messages…) exigent un profil terminé
 function ready(req, res, next) {
+  if (needsVerification(req.user)) return err(res, 403, "Vérifie ton adresse e-mail pour continuer.", { need_verification: true });
   if (!req.user.profile_done) return err(res, 403, "Complète ton profil pour continuer.");
   next();
 }
@@ -175,7 +177,7 @@ app.post("/api/auth/register", h(async (req, res) => {
     email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null,
     genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt", bio: "", interests: [], photos: [],
     age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now,
-    hearts: welcomeHearts(), referred_by: referrer?._id ?? null,
+    hearts: welcomeHearts(), referred_by: referrer?._id ?? null, email_verified: !verificationActive(emailEnabled, PROD),
   };
   for (let attempt = 0; ; attempt++) {
     try {
@@ -191,6 +193,7 @@ app.post("/api/auth/register", h(async (req, res) => {
   }
   await setSession(res, doc._id, true);
   notifyAdmin("signup", { pseudo: doc.pseudo });
+  if (doc.email_verified === false) { try { await issueCode(doc, { sendMail, siteName: SITE.siteName }); } catch (e) { console.error("[e-mail] code de vérification non envoyé :", e.message); } }
   res.status(201).json({ user: privateUser(doc) });
 }));
 
@@ -276,6 +279,7 @@ app.put("/api/me", auth, h(async (req, res) => {
   if (!(amin >= 18 && amax <= 99 && amin <= amax)) return err(res, 400, "La fourchette d'âge doit être comprise entre 18 et 99 ans.");
   let done = !!cur.profile_done;
   if (b.complete === true) {
+    if (needsVerification(cur)) return err(res, 403, "Vérifie ton adresse e-mail pour continuer.", { need_verification: true });
     if (!birth) return err(res, 400, "Indique ta date de naissance.");
     if (!genre) return err(res, 400, "Indique ton genre.");
     if (!ville) return err(res, 400, "Indique ta localisation.");
@@ -566,6 +570,7 @@ app.get("/api/health", h(async (_req, res) => {
   await db.command({ ping: 1 });
   res.json({ ok: true, db: "mongodb" });
 }));
+mountEmailAuth(app, { auth, h, err, clean, limited, setSession, privateUser, sendMail, emailEnabled, prod: PROD, siteName: SITE.siteName, newRefCode, welcomeHearts, notifyAdmin, EMAIL_OK: EMAIL });
 mountAdmin(app, { h, prod: PROD, removePhoto, sendMail, emailEnabled, publicUrl: PUBLIC_URL, cloudinaryEnabled, fedaEnabled });
 mountBilling(app, { auth, ready, h, err, clean, publicUrl: PUBLIC_URL, prod: PROD, privateUser });
 app.use("/api", (_req, res) => err(res, 404, "Route inconnue."));

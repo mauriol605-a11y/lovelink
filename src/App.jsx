@@ -3,7 +3,7 @@ import { useAuth, DataProvider } from "./context.jsx";
 import { Logo } from "./ui.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import Onboarding from "./pages/Onboarding.jsx";
-import { Login, Register, Forgot, Reset } from "./pages/Auth.jsx";
+import { Login, Register, Forgot, Reset, VerifyEmail } from "./pages/Auth.jsx";
 import CompleteProfile from "./pages/CompleteProfile.jsx";
 import Shell from "./pages/Shell.jsx";
 import Discover from "./pages/Discover.jsx";
@@ -23,8 +23,17 @@ const Boot = () => <div className="boot"><Logo size={46} /></div>;
 function Guest() {
   const { user } = useAuth();
   if (user === undefined) return <Boot />;
-  if (user) return <Navigate to="/app" replace />;
+  if (user) return <Navigate to={user.email_verified === false ? "/verification" : "/app"} replace />;
   return <Outlet />;
+}
+
+// Vérification de l'e-mail par code à 6 chiffres
+function VerifyGate() {
+  const { user } = useAuth();
+  if (user === undefined) return <Boot />;
+  if (!user) return <Navigate to="/connexion" replace />;
+  if (user.email_verified !== false) return <Navigate to="/app" replace />;
+  return <VerifyEmail />;
 }
 
 // Membres connectés. Tant que le profil n'est pas complété, on reste sur l'écran « Compléter son profil ».
@@ -33,6 +42,7 @@ function Member({ needsProfile }) {
   const loc = useLocation();
   if (user === undefined) return <Boot />;
   if (!user) return <Navigate to="/connexion" replace state={{ from: loc.pathname }} />;
+  if (user.email_verified === false) return <Navigate to="/verification" replace />;
   if (needsProfile && !user.profile_done) return <Navigate to="/profil/completer" replace />;
   if (!needsProfile && user.profile_done) return <Navigate to="/app" replace />;
   return needsProfile ? <DataProvider><Outlet /></DataProvider> : <Outlet />;
@@ -49,6 +59,8 @@ export default function App() {
         <Route path="/mot-de-passe-oublie" element={<Forgot />} />
         <Route path="/reinitialiser" element={<Reset />} />
       </Route>
+
+      <Route path="/verification" element={<VerifyGate />} />
 
       <Route element={<Member needsProfile={false} />}>
         <Route path="/profil/completer" element={<CompleteProfile />} />

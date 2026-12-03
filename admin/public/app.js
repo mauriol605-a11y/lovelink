@@ -2,6 +2,12 @@
 const state = { admin: null, tab: 'dashboard', refresh: null, counters: { verifications: 0, reports: 0, support: 0 } };
 const PERM_OF = { dashboard: 'dashboard', members: 'members', verifications: 'verifications', reports: 'reports', support: 'support', payments: 'payments', team: 'team', audit: 'audit', settings: 'settings', security: null };
 const can = perm => !perm || state.admin.perms.includes('*') || state.admin.perms.includes(perm);
+const NAV = [
+  ['dashboard', 'Tableau de bord', 'home', 'Accueil'],
+  ['members', 'Membres', 'users', 'Pilotage'], ['verifications', 'Vérifications', 'badge'], ['reports', 'Signalements', 'flag'], ['support', 'Support', 'chat'],
+  ['payments', 'Paiements', 'cash', 'Finances'],
+  ['team', 'Équipe', 'shield', 'Administration'], ['audit', 'Journal', 'list'], ['settings', 'Réglages', 'cog'], ['security', 'Mon compte', 'lock'],
+];
 const PAGES = {
   dashboard: ['Tableau de bord', 'Membres, revenus et activité en temps réel', dashboardPage], members: ['Membres', 'Rechercher, modérer et accompagner les membres', membersPage],
   verifications: ['Vérifications', 'Profils en attente de validation du badge', verificationsPage], reports: ['Signalements', 'Comportements signalés par les membres', reportsPage],
@@ -66,54 +72,40 @@ function securitySteps() {
   state.admin.need = []; render(); // plus d'autre étape imposée
 }
 
-/* ----- coque de l'application : onglets en haut (ordinateur) et barre d'icônes en bas (mobile) ----- */
-const GROUPS = [
-  { id: 'home', label: 'Accueil', icon: 'home', pages: ['dashboard'] },
-  { id: 'members', label: 'Membres', icon: 'users', pages: ['members'] },
-  { id: 'moderation', label: 'Modération', icon: 'flag', pages: ['verifications', 'reports', 'support'] },
-  { id: 'finance', label: 'Finances', icon: 'cash', pages: ['payments'] },
-  { id: 'admin', label: 'Gestion', icon: 'cog', pages: ['team', 'audit', 'settings', 'security'] },
-];
-const groupsFor = () => GROUPS.map(g => ({ ...g, pages: g.pages.filter(p => can(PERM_OF[p])) })).filter(g => g.pages.length);
-const groupOf = tab => GROUPS.find(g => g.pages.includes(tab));
-const badgeOf = key => ({ verifications: state.counters.verifications, reports: state.counters.reports, support: state.counters.support, moderation: state.counters.verifications + state.counters.reports + state.counters.support }[key] || 0);
-function paintBadges() {
-  document.querySelectorAll('[data-badge]').forEach(e => { const n = badgeOf(e.dataset.badge); e.textContent = n > 99 ? '99+' : n; e.hidden = !n; });
-  const total = badgeOf('moderation'); document.querySelectorAll('.tb-bell .dot').forEach(d => d.hidden = !total);
-}
+/* ----- coque de l'application ----- */
 function render() {
   if (!state.admin) { stopLive(); return loginView(); }
   if (state.admin.need?.length) { stopLive(); return securitySteps(); }
-  const a = state.admin, groups = groupsFor();
-  if (!groups.some(g => g.pages.includes(state.tab))) state.tab = groups[0].pages[0];
-  const cur = groupOf(state.tab), curVisible = groups.find(g => g.id === cur.id), ini = initials(a.name);
-  const groupBtn = (g, cls) => `<button class="${cls}${g.id === cur.id ? ' on' : ''}" data-grp="${g.id}" aria-label="${g.label}" ${g.id === cur.id ? 'aria-current="page"' : ''}>${svgI(g.icon)}<span>${g.label}</span>${g.id === 'moderation' ? '<em data-badge="moderation" hidden></em>' : ''}</button>`;
-  const sub = curVisible.pages.length > 1 ? `<nav class="sub-a" aria-label="Sous-pages">${curVisible.pages.map(p => `<button class="${p === state.tab ? 'on' : ''}" data-k="${p}">${esc(PAGES[p][0])}${['verifications', 'reports', 'support'].includes(p) ? `<em data-badge="${p}" hidden></em>` : ''}</button>`).join('')}</nav>` : '';
-  $app.innerHTML = `<div class="shell-a">
-    <header class="tb-a"><div class="tb-a-in"><button class="brand-a" data-grp="home" aria-label="Accueil"><img src="/logo.svg" alt=""><span><b>LoveLink</b><small>Admin</small></span></button>
-      <nav class="tabs-a" id="nav" aria-label="Navigation principale">${groups.map(g => groupBtn(g, 'tab-a')).join('')}</nav>
-      <label class="tb-search">${svgI('search')}<input id="gs" type="search" placeholder="Rechercher un membre…  (Ctrl+K)" autocomplete="off" aria-label="Recherche"></label>
-      <button class="tb-bell" id="bell" aria-label="Notifications">${svgI('bell')}<i class="dot" hidden></i></button>
-      <button class="tb-user" id="um" aria-label="Mon compte"><span class="avatar">${esc(ini)}</span><span class="tb-who"><b>${esc(a.name)}</b><small>${esc(a.role_label)}</small></span></button></div>${sub}</header>
-    <div class="content"><header class="page-header" id="hdr"></header><div id="view" style="display:flex;flex-direction:column;gap:1.1rem"></div></div>
-    <nav class="bottom-a" aria-label="Navigation mobile">${groups.map(g => groupBtn(g, 'bt-a')).join('')}</nav></div>`;
-  const goGroup = id => { const g = groups.find(x => x.id === id); go(g.pages.includes(state.tab) ? state.tab : g.pages[0]); };
-  document.querySelectorAll('[data-grp]').forEach(b => b.onclick = () => goGroup(b.dataset.grp));
-  document.querySelectorAll('.sub-a [data-k]').forEach(b => b.onclick = () => go(b.dataset.k));
+  const a = state.admin, items = NAV.filter(i => can(PERM_OF[i[0]]));
+  if (!items.some(i => i[0] === state.tab)) state.tab = items[0][0];
+  const badge = { verifications: state.counters.verifications, reports: state.counters.reports, support: state.counters.support };
+  const nav = items.map(i => `${i[3] ? `<p class="nav-group">${i[3]}</p>` : ''}<button class="nav-link ${state.tab === i[0] ? 'on' : ''}" data-k="${i[0]}">${svgI(i[2])}<span>${i[1]}</span>${badge[i[0]] ? `<em>${badge[i[0]]}</em>` : ''}</button>`).join('');
+  const ini = initials(a.name), total = state.counters.verifications + state.counters.reports + state.counters.support;
+  $app.innerHTML = `<div class="app-shell"><aside class="sidebar" aria-label="Navigation"><div class="sb-brand"><img src="/logo.svg" alt=""><span><strong>LOVELINK</strong><small>Espace administrateur</small></span></div><nav class="side-nav" id="nav">${nav}</nav>
+      <div class="sb-foot"><div class="user-chip"><span class="avatar">${esc(ini)}</span><span class="user-meta"><b>${esc(a.name)}</b><small>${esc(a.role_label)}</small></span><button class="btn-out" id="out">Se déconnecter</button></div></div></aside><button class="backdrop" id="bd" aria-label="Fermer le menu"></button>
+    <div class="main"><div class="topbar"><label class="tb-search">${svgI('search')}<input id="gs" type="search" placeholder="Rechercher un membre, une page…  (Ctrl+K)" autocomplete="off" aria-label="Recherche"></label><span class="tb-sp"></span>
+        <button class="tb-bell" id="bell" aria-label="Notifications">${svgI('bell')}${total ? '<i class="dot"></i>' : ''}</button>
+        <button class="tb-user" id="um"><span class="avatar">${esc(ini)}</span><span><b>${esc(a.name)}</b><small>${esc(a.role_label)}</small></span></button></div>
+      <div class="mobile-bar"><button class="nav-toggle" id="tg" aria-label="Menu"><svg viewBox="0 0 24 24">${NI.menu}</svg></button><b>LoveLink Admin</b><button class="tb-bell" id="bell2" aria-label="Notifications" style="background:transparent;border-color:rgba(255,255,255,.25);color:#fff">${svgI('bell')}${total ? '<i class="dot"></i>' : ''}</button></div>
+      <div class="content"><header class="page-header" id="hdr"></header><div id="view" style="display:flex;flex-direction:column;gap:1.1rem"></div></div></div></div>`;
+  const shell = $app.firstElementChild;
+  document.getElementById('tg').onclick = () => shell.classList.toggle('nav-open'); document.getElementById('bd').onclick = () => shell.classList.remove('nav-open');
+  document.getElementById('out').onclick = async () => { try { await api('POST', '/api/admin/logout'); } catch {} stopLive(); state.admin = null; render(); };
+  document.querySelectorAll('#nav [data-k]').forEach(b => b.onclick = () => go(b.dataset.k));
   const popBtn = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = e => { e.stopPropagation(); fn(); }; };
-  popBtn('bell', () => popover('bell')); popBtn('um', () => popover('user'));
+  popBtn('bell', () => popover('bell')); popBtn('bell2', () => popover('bell')); popBtn('um', () => popover('user'));
   const gs = document.getElementById('gs');
-  gs.onkeydown = e => { if (e.key !== 'Enter') return; const q = gs.value.trim(); if (!q) return; const n = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-    const page = Object.keys(PAGES).filter(k => can(PERM_OF[k])).find(k => PAGES[k][0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(n));
-    if (page && q.length > 2) { gs.value = ''; return go(page); }
+  gs.onkeydown = async e => { if (e.key !== 'Enter') return; const q = gs.value.trim(); if (!q) return; const n = q.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const page = items.find(i => i[1].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(n));
+    if (page && q.length > 2) { gs.value = ''; return go(page[0]); }
     if (can('members')) { mp.q = q; mp.filter = 'all'; mp.page = 1; gs.value = ''; return go('members'); } gs.placeholder = 'Aucun résultat'; };
   document.addEventListener('keydown', window.__ctrlK ||= e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); document.getElementById('gs')?.focus(); } });
-  const [title, subtitle, fn] = PAGES[state.tab], hdr = document.getElementById('hdr');
+  const [title, sub, fn] = PAGES[state.tab], grp = (() => { let g = ''; for (const i of NAV) { if (i[3]) g = i[3]; if (i[0] === state.tab) break; } return g; })();
+  const hdr = document.getElementById('hdr');
   if (state.tab === 'dashboard') { hdr.className = 'page-header welcome'; hdr.innerHTML = `<div><small>Bienvenue ${esc(a.name.split(' ')[0])}</small><h1>LoveLink Manager</h1><p>Suivez vos membres, vos revenus et la modération en temps réel.</p></div>`; }
-  else { hdr.className = 'page-header'; hdr.innerHTML = `<div><small>${esc(cur.label)}</small><h1>${esc(title)}</h1><p>${esc(subtitle)}</p></div>`; }
+  else { hdr.className = 'page-header'; hdr.innerHTML = `<div><small>${esc(grp)}</small><h1>${esc(title)}</h1><p>${esc(sub)}</p></div>`; }
   const v = document.getElementById('view'); state.refresh = null;
   v.innerHTML = '<div class="panel"><span class="muted">Chargement…</span></div>';
-  paintBadges(); window.scrollTo(0, 0);
   Promise.resolve(fn(v)).catch(e => { v.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; });
   refreshCounters(); startLive();
 }
@@ -124,11 +116,11 @@ function closePop() { popEl?.remove(); popEl = null; }
 function popover(kind) {
   const was = popEl?.dataset.k; closePop(); if (was === kind) return;
   popEl = document.createElement('div'); popEl.className = 'pop'; popEl.dataset.k = kind; popEl.addEventListener('click', e => e.stopPropagation());
-  if (kind === 'user') popEl.innerHTML = `<h4>${esc(state.admin.name)}</h4><button class="row" data-g="security">${svgI('lock')}Mon compte et sécurité</button><button class="row" id="po">${svgI('user')}Se déconnecter</button>`;
+  if (kind === 'user') popEl.innerHTML = `<button class="row" data-g="security">${svgI('lock')}Mon compte</button><button class="row" id="po">${svgI('menu')}Se déconnecter</button>`;
   else { const c = state.counters; popEl.innerHTML = `<h4>À traiter</h4>${[['verifications', 'Vérifications', c.verifications], ['reports', 'Signalements', c.reports], ['support', 'Messages du support', c.support]].filter(x => can(x[0])).map(x => `<a href="#${x[0]}" data-g="${x[0]}">${x[1]}${x[2] ? `<em>${x[2]}</em>` : ' <span class="muted small">rien</span>'}</a>`).join('')}<h4>Alertes en direct</h4><label><input type="checkbox" id="snd" ${sound.on() ? 'checked' : ''} style="width:auto"> Son à chaque événement</label><button class="row" id="snt">Tester le son</button>`; }
-  document.querySelector('.shell-a').appendChild(popEl);
+  document.querySelector('.main').appendChild(popEl);
   popEl.querySelectorAll('[data-g]').forEach(b => b.onclick = e => { e.preventDefault(); closePop(); go(b.dataset.g); });
-  popEl.querySelector('#po')?.addEventListener('click', async () => { try { await api('POST', '/api/admin/logout'); } catch {} stopLive(); closePop(); state.admin = null; render(); });
+  popEl.querySelector('#po')?.addEventListener('click', () => document.getElementById('out').click());
   popEl.querySelector('#snd')?.addEventListener('change', e => sound.set(e.target.checked)); popEl.querySelector('#snt')?.addEventListener('click', () => sound.play());
 }
 document.addEventListener('click', closePop);
@@ -137,7 +129,9 @@ document.addEventListener('click', closePop);
 const sound = { on() { try { return localStorage.getItem('ll-admin-son') !== '0'; } catch { return true; } }, set(v) { try { localStorage.setItem('ll-admin-son', v ? '1' : '0'); } catch {} },
   play() { try { const C = window.AudioContext || window.webkitAudioContext, c = new C(), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(880, c.currentTime); o.frequency.setValueAtTime(1175, c.currentTime + .12); g.gain.setValueAtTime(.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(.25, c.currentTime + .02); g.gain.exponentialRampToValueAtTime(.0001, c.currentTime + .4); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + .42); } catch {} } };
 async function refreshCounters() {
-  try { state.counters = await api('GET', '/api/admin/counters'); if (state.admin) paintBadges(); } catch {}
+  try { const c = await api('GET', '/api/admin/counters'); const changed = JSON.stringify(c) !== JSON.stringify(state.counters); state.counters = c;
+    if (changed && state.admin) { document.querySelectorAll('#nav .nav-link').forEach(b => { b.querySelector('em')?.remove(); const n = c[b.dataset.k]; if (n) b.insertAdjacentHTML('beforeend', `<em>${n}</em>`); });
+      const t = c.verifications + c.reports + c.support; document.querySelectorAll('.tb-bell').forEach(b => { b.querySelector('.dot')?.remove(); if (t) b.insertAdjacentHTML('beforeend', '<i class="dot"></i>'); }); } } catch {}
 }
 const EVENT_TEXT = { signup: e => `Nouvelle inscription : ${e.pseudo}`, payment: e => `Paiement reçu : ${PRODUCT_LABEL[e.product] || e.product} (${fcfa(e.amount)})`, report: e => `Nouveau signalement : ${e.reason}`, support: e => `Nouveau message du support : ${e.subject}`, verification: e => `Demande de vérification : ${e.pseudo}` };
 const EVENT_PERM = { signup: 'members', payment: 'payments', report: 'reports', support: 'support', verification: 'verifications' };
