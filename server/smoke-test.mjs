@@ -5,7 +5,7 @@ import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import { ensureDevDatabase } from "./dev-db.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -60,6 +60,8 @@ const PNG_BYTES = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAD
 const PNG = "data:image/png;base64," + PNG_BYTES.toString("base64");
 const PW = "MotDePasse2026";
 
+// L'inscription exige 3 photos : on les place directement en base (le test des envois de photos est plus bas)
+const give3photos = (email) => tdb.collection("users").updateOne({ email: email.toLowerCase() }, { $set: { email_verified: true, photos: [1, 2, 3].map((n) => ({ id: new ObjectId(), url: `/uploads/test${n}.jpg` })) } });
 async function waitForServer() {
   for (let i = 0; i < 60; i++) {
     try { const r = await fetch(BASE + "/api/health"); if (r.ok) return true; } catch {}
@@ -71,7 +73,8 @@ async function waitForServer() {
 async function member(nom, email, profile) {
   const j = jar();
   const r = await api("POST", "/api/auth/register", { nom, email, password: PW, majeur: true }, j);
-  const p = await api("PUT", "/api/me", { envie: "Du flirt", quartier: "", bio: "", interests: [], complete: true, ...profile }, j);
+  await give3photos(email);
+  const p = await api("PUT", "/api/me", { envie: "Faire connaissance", quartier: "", bio: "", interests: [], complete: true, ...profile }, j);
   return { j, id: r.data.user?.id, email, reg: r, prof: p };
 }
 const ids = (r, key = "users") => (r.data[key] || []).map((u) => u.id);
@@ -111,9 +114,12 @@ async function main() {
   check("découverte bloquée tant que le profil n'est pas complété -> 403", (await api("GET", "/api/discover", null, A)).status === 403);
 
   console.log("\nProfil");
+  await tdb.collection("users").updateOne({ email: "jean@exemple.com" }, { $set: { email_verified: true } }); // adresse déjà vérifiée (le test du code est ailleurs)
   check("moins de 18 ans refusé", (await api("PUT", "/api/me", { birth_date: "2015-05-05", genre: "homme", ville: "Cotonou", complete: true }, A)).status === 400);
   check("complétion sans genre refusée", (await api("PUT", "/api/me", { birth_date: "1994-04-12", ville: "Cotonou", complete: true }, A)).status === 400);
-  r = await api("PUT", "/api/me", { birth_date: "1994-04-12", genre: "homme", cherche: "femmes", ville: "Cotonou", quartier: "Fidjrossè", envie: "Du flirt", bio: "Passionné de voyage.", interests: ["Voyage", "Cuisine", "Voyage"], complete: true }, A);
+  check("complétion sans 3 photos refusée", (await api("PUT", "/api/me", { birth_date: "1994-04-12", genre: "homme", cherche: "femmes", ville: "Cotonou", complete: true }, A)).status === 400);
+  await give3photos("jean@exemple.com");
+  r = await api("PUT", "/api/me", { birth_date: "1994-04-12", genre: "homme", cherche: "femmes", ville: "Cotonou", quartier: "Fidjrossè", envie: "Faire connaissance", bio: "Passionné de voyage.", interests: ["Voyage", "Cuisine", "Voyage"], complete: true }, A);
   check("profil complété", r.status === 200 && r.data.user?.profile_done === true, JSON.stringify(r.data));
   check("l'âge est calculé à partir de la date de naissance", r.data.user?.age >= 30 && r.data.user?.age <= 33, String(r.data.user?.age));
   check("les centres d'intérêt en double sont retirés", r.data.user?.interests?.length === 2);
@@ -124,7 +130,7 @@ async function main() {
   check("fichier non image refusé", (await api("POST", "/api/me/photos", { image: "data:text/plain;base64,aGVsbG8=" }, A)).status === 400);
   check("faux fichier PNG (contenu invalide) refusé", (await api("POST", "/api/me/photos", { image: "data:image/png;base64,aGVsbG8gd29ybGQ=" }, A)).status === 400);
   r = await api("POST", "/api/me/photos", { image: PNG }, A);
-  const photo = r.data.user?.photos?.[0];
+  const photo = r.data.user?.photos?.at(-1);
   check("photo PNG acceptée", r.status === 201 && photo && /^\/uploads\/[a-f0-9]{24}\.png$/.test(photo.url), JSON.stringify(r.data).slice(0, 160));
   const img = await fetch(BASE + photo.url);
   const bytes = Buffer.from(await img.arrayBuffer());
@@ -135,10 +141,10 @@ async function main() {
   check("un identifiant de photo invalide -> 404 (et non 500)", (await fetch(BASE + "/uploads/n-importe-quoi.png")).status === 404);
 
   console.log("\nAutres membres (créés par le test)");
-  const Bm = await member("Marie Dossou", "marie@exemple.com", { birth_date: "1996-08-20", genre: "femme", cherche: "hommes", ville: "Cotonou", envie: "Du flirt" });
-  const Dm = await member("Aïcha Sossa", "aicha@exemple.com", { birth_date: "1998-03-03", genre: "femme", cherche: "tous", ville: "Porto-Novo", envie: "Du fun" });
-  const Cm = await member("Paul Adjovi", "paul@exemple.com", { birth_date: "1990-01-01", genre: "homme", cherche: "femmes", ville: "Cotonou", envie: "Discret" });
-  const Em = await member("Estelle Hounsou", "estelle@exemple.com", { birth_date: "1997-07-07", genre: "femme", cherche: "femmes", ville: "Cotonou", envie: "Du flirt" });
+  const Bm = await member("Marie Dossou", "marie@exemple.com", { birth_date: "1996-08-20", genre: "femme", cherche: "hommes", ville: "Cotonou", envie: "Faire connaissance" });
+  const Dm = await member("Aïcha Sossa", "aicha@exemple.com", { birth_date: "1998-03-03", genre: "femme", cherche: "hommes", ville: "Porto-Novo", envie: "Sortir et partager des moments" });
+  const Cm = await member("Paul Adjovi", "paul@exemple.com", { birth_date: "1990-01-01", genre: "homme", cherche: "femmes", ville: "Cotonou", envie: "Faire connaissance" });
+  const Em = await member("Estelle Hounsou", "estelle@exemple.com", { birth_date: "1997-07-07", genre: "femme", cherche: "femmes", ville: "Cotonou", envie: "Faire connaissance" });
   const [B, D, C, E] = [Bm, Dm, Cm, Em];
   check("quatre profils créés et complétés", [B, D, C, E].every((m) => m.prof.status === 200 && m.prof.data.user.profile_done));
 
@@ -151,7 +157,7 @@ async function main() {
   check("les profils proposés n'exposent ni e-mail ni nom complet ni date de naissance", !/@|Dossou|Sossa|birth_date|1996/.test(JSON.stringify(r.data.users)));
   check("chaque profil est complet (âge, ville, photos, statut)", r.data.users.every((u) => typeof u.age === "number" && u.ville && Array.isArray(u.photos) && "online" in u));
   check("filtre par ville", ids(await api("GET", "/api/discover?genre=tous&ville=Porto-Novo", null, A)).join() === D.id);
-  check("filtre par envie", ids(await api("GET", "/api/discover?genre=tous&envie=Du%20fun", null, A)).join() === D.id);
+  check("filtre par envie", ids(await api("GET", "/api/discover?genre=tous&envie=Sortir%20et%20partager%20des%20moments", null, A)).join() === D.id);
   check("filtre « hommes » (Paul n'accepte que des femmes : absent)", !ids(await api("GET", "/api/discover?genre=hommes", null, A)).includes(C.id));
   await api("PUT", "/api/me", { age_min: 18, age_max: 29 }, A);
   r = await api("GET", "/api/discover?genre=tous", null, A);
