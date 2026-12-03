@@ -9,7 +9,10 @@ import {
 } from "./db.js";
 import { sendMail, emailEnabled } from "./mailer.js";
 import { cloudinaryEnabled, uploadImage, deleteImage } from "./cloudinary.js";
-import { mountBilling, billingInfo, isPremium, newRefCode, rewardReferral, dropVerifFiles, WELCOME_HEARTS } from "./billing.js";
+import { mountBilling, billingInfo, isPremium, newRefCode, rewardReferral, dropVerifFiles, welcomeHearts, fedaEnabled } from "./billing.js";
+import { loadSettings } from "./settings.js";
+import { mountAdmin } from "./admin/index.js";
+import { notifyAdmin } from "./admin/events.js";
 
 // Supprime une photo, où qu'elle soit stockée (Cloudinary ou GridFS)
 const removePhoto = (p) => (p.cloud_id ? deleteImage(p.cloud_id) : photoBucket.delete(p.id).catch(() => {}));
@@ -121,6 +124,7 @@ const auth = h(async (req, res, next) => {
   const s = await col.sessions.findOne({ token_hash: hash, expires_at: { $gt: Date.now() } });
   const user = s && (await col.users.findOne({ _id: s.user_id }));
   if (!user) return err(res, 401, "Ta session a expiré. Reconnecte-toi.");
+  if (user.suspended) return err(res, 403, `Ton compte est suspendu${user.suspension_reason ? " : " + user.suspension_reason : "."}`);
   if (!user.last_seen || Date.now() - user.last_seen > 30000) col.users.updateOne({ _id: user._id }, { $set: { last_seen: Date.now() } }).catch(() => {});
   req.user = user;
   req.token = hash;
@@ -171,7 +175,7 @@ app.post("/api/auth/register", h(async (req, res) => {
     email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null,
     genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt", bio: "", interests: [], photos: [],
     age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now,
-    hearts: WELCOME_HEARTS, referred_by: referrer?._id ?? null,
+    hearts: welcomeHearts(), referred_by: referrer?._id ?? null,
   };
   for (let attempt = 0; ; attempt++) {
     try {
@@ -186,6 +190,7 @@ app.post("/api/auth/register", h(async (req, res) => {
     }
   }
   await setSession(res, doc._id, true);
+  notifyAdmin("signup", { pseudo: doc.pseudo });
   res.status(201).json({ user: privateUser(doc) });
 }));
 
@@ -194,6 +199,7 @@ app.post("/api/auth/login", h(async (req, res) => {
   if (limited("login", req.ip + "|" + email, 10, 600000)) return err(res, 429, "Trop d'essais. Attends quelques minutes avant de réessayer.");
   const u = await col.users.findOne({ email });
   if (!u || !checkPassword(String(req.body?.password || ""), u.pass_salt, u.pass_hash)) return err(res, 401, "E-mail ou mot de passe incorrect.");
+  if (u.suspended) return err(res, 403, `Ton compte est suspendu${u.suspension_reason ? " : " + u.suspension_reason : "."}`);
   await setSession(res, u._id, req.body?.remember === true);
   res.json({ user: privateUser(u) });
 }));
@@ -378,7 +384,7 @@ app.get("/api/discover", auth, ready, h(async (req, res) => {
   const swiped = (await col.swipes.find({ from_id: me._id }, { projection: { to_id: 1 } }).toArray()).map((s) => s.to_id);
   const exclude = [me._id, ...swiped, ...(await blockedIds(me._id))];
   const filter = {
-    profile_done: true, _id: { $nin: exclude }, genre: { $in: want },
+    profile_done: true, suspended: { $ne: true }, _id: { $nin: exclude }, genre: { $in: want },
     birth_date: { $lte: dateYearsAgo(me.age_min), $gt: dateYearsAgo(me.age_max + 1) },
   };
   // Filtres de ville et d'envie : réservés à Premium (essai gratuit compris)
@@ -433,7 +439,7 @@ app.get("/api/likes", auth, ready, h(async (req, res) => {
   const mine = new Set((await col.swipes.find({ from_id: me }, { projection: { to_id: 1 } }).toArray()).map((s) => sid(s.to_id)));
   const bl = new Set((await blockedIds(me)).map(sid));
   const ids = received.map((s) => s.from_id).filter((id) => !mine.has(sid(id)) && !bl.has(sid(id)));
-  const users = await col.users.find({ _id: { $in: ids } }).toArray();
+  const users = await col.users.find({ _id: { $in: ids }, suspended: { $ne: true } }).toArray();
   const byId = new Map(users.map((u) => [sid(u._id), u]));
   const hearted = new Set(received.filter((s) => s.super).map((s) => sid(s.from_id)));
   const all = ids.map((id) => byId.get(sid(id))).filter(Boolean).map((u) => ({ ...publicUser(u), super: hearted.has(sid(u._id)) }));
@@ -541,7 +547,8 @@ app.post("/api/report/:id", auth, h(async (req, res) => {
   const reason = clean(req.body?.reason, 300);
   if (!reason) return err(res, 400, "Dis-nous ce qui ne va pas.");
   if (id.equals(req.user._id) || !(await col.users.findOne({ _id: id }, { projection: { _id: 1 } }))) return err(res, 404, "Profil introuvable.");
-  await col.reports.insertOne({ from_id: req.user._id, to_id: id, reason, created_at: Date.now() });
+  await col.reports.insertOne({ from_id: req.user._id, to_id: id, reason, status: "open", created_at: Date.now() });
+  notifyAdmin("report", { reason: reason.slice(0, 80) });
   await col.blocks.updateOne({ from_id: req.user._id, to_id: id }, { $setOnInsert: { created_at: Date.now() } }, { upsert: true });
   res.json({ ok: true });
 }));
@@ -549,7 +556,8 @@ app.post("/api/support", auth, h(async (req, res) => {
   const subject = clean(req.body?.subject, 80), message = clean(req.body?.message, 2000);
   if (subject.length < 3 || message.length < 10) return err(res, 400, "Décris ton problème en quelques mots (objet et message).");
   if (limited("support", sid(req.user._id), 10, 3600000)) return err(res, 429, "Trop de messages envoyés. Réessaie plus tard.");
-  await col.support.insertOne({ user_id: req.user._id, subject, message, created_at: Date.now() });
+  await col.support.insertOne({ user_id: req.user._id, subject, message, status: "new", created_at: Date.now() });
+  notifyAdmin("support", { subject });
   res.status(201).json({ ok: true });
 }));
 
@@ -558,6 +566,7 @@ app.get("/api/health", h(async (_req, res) => {
   await db.command({ ping: 1 });
   res.json({ ok: true, db: "mongodb" });
 }));
+mountAdmin(app, { h, prod: PROD, removePhoto, sendMail, emailEnabled, publicUrl: PUBLIC_URL, cloudinaryEnabled, fedaEnabled });
 mountBilling(app, { auth, ready, h, err, clean, publicUrl: PUBLIC_URL, prod: PROD, privateUser });
 app.use("/api", (_req, res) => err(res, 404, "Route inconnue."));
 
@@ -580,6 +589,7 @@ app.use((e, _req, res, _next) => {
 // ───────── démarrage ─────────
 try {
   const name = await connect();
+  await loadSettings();
   console.log(`[base de données] MongoDB connecté (base « ${name} »)`);
 } catch (e) {
   console.error("\n[base de données] impossible de démarrer :", e.message);
@@ -587,6 +597,7 @@ try {
 }
 if (PROD && !PUBLIC_URL) console.warn("[config] PUBLIC_URL n'est pas défini : les liens des e-mails ne fonctionneront pas (voir .env.example).");
 if (PROD && !process.env.SMTP_HOST) console.warn("[config] SMTP_HOST n'est pas défini : « mot de passe oublié » ne pourra envoyer aucun e-mail.");
+setInterval(() => col.users.updateMany({ suspended: true, suspended_until: { $ne: null, $lte: Date.now() } }, { $set: { suspended: false }, $unset: { suspended_until: "", suspension_reason: "" } }).catch(() => {}), 300000).unref();
 const server = app.listen(PORT, () => console.log(`API LoveLink prête sur http://localhost:${PORT} (${PROD ? "production" : "développement"})`));
 let stopping = false;
 async function shutdown() {

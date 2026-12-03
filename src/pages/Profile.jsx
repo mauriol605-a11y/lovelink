@@ -11,7 +11,6 @@ export default function Profile() {
     ["/app/favoris", "star", "Mes favoris", 0, true],
     ["/app/boutique", "star", user.premium ? (user.on_trial ? "Essai gratuit · Boutique" : "Premium · Boutique") : "Boutique & Premium", 0, false],
     ["/app/boutique", "gift", "Parrainer un ami", 0, false],
-    ...(user.admin ? [["/app/admin", "badge", "Vérifications (équipe)", 0, false]] : []),
     ["/app/parametres", "gear", "Paramètres", 0, false],
     ["/app/securite", "shield", "Confidentialité & sécurité", 0, false],
     ["/app/aide", "help", "Aide & Support", 0, false],

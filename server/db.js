@@ -29,7 +29,7 @@ export async function connect({ log = console.log, uri: forcedUri, dbName } = {}
   client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000, maxPoolSize: Number(process.env.MONGODB_POOL_MAX || 20) });
   await client.connect();
   db = client.db(dbName || dbNameFrom(uri));
-  for (const n of ["users", "sessions", "swipes", "favorites", "messages", "blocks", "reports", "reset_tokens", "support", "counters", "orders", "verifications"]) col[n] = db.collection(n);
+  for (const n of ["users", "sessions", "swipes", "favorites", "messages", "blocks", "reports", "reset_tokens", "support", "counters", "orders", "verifications", "admin_users", "admin_sessions", "admin_audit", "settings"]) col[n] = db.collection(n);
   photoBucket = new GridFSBucket(db, { bucketName: "photos" });
   verifBucket = new GridFSBucket(db, { bucketName: "verifs" }); // pièces de vérification : privées, supprimées après décision
   await ensureIndexes();
@@ -44,6 +44,7 @@ export const getClient = () => client;
 
 // Index créés (une seule fois) au démarrage : unicité, rapidité des recherches et expiration automatique des sessions.
 export async function ensureIndexes() {
+  await col.admin_users.dropIndex("username_1").catch(() => {}); // ancien index créé par erreur pendant le développement
   await Promise.all([
     col.users.createIndex({ email: 1 }, { unique: true }),
     col.users.createIndex({ profile_done: 1, created_at: -1 }),
@@ -69,6 +70,13 @@ export async function ensureIndexes() {
     col.orders.createIndex({ reference: 1 }, { unique: true }),
     col.orders.createIndex({ fedapay_id: 1 }, { unique: true, partialFilterExpression: { fedapay_id: { $type: "number" } } }),
     col.verifications.createIndex({ user_id: 1 }, { unique: true }),
+    col.admin_users.createIndex({ email: 1 }, { unique: true }),
+    col.admin_sessions.createIndex({ token_hash: 1 }, { unique: true }),
+    col.admin_sessions.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
+    col.admin_audit.createIndex({ ts: -1 }),
+    col.reports.createIndex({ status: 1, created_at: -1 }),
+    col.support.createIndex({ status: 1, created_at: -1 }),
+    col.users.createIndex({ created_at: -1 }),
     col.verifications.createIndex({ status: 1, created_at: 1 }),
   ]);
 }

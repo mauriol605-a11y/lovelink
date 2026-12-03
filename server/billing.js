@@ -4,12 +4,15 @@
 import crypto from "node:crypto";
 import { Readable } from "node:stream";
 import { col, verifBucket, oid, sid, ObjectId } from "./db.js";
+import { settings } from "./settings.js";
+import { notifyAdmin } from "./admin/events.js";
 
 const DAY = 86400000;
-export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS || 14);
-export const REFERRAL_DAYS = 7;
-export const REFERRAL_HEARTS = 3;
-export const WELCOME_HEARTS = 3;
+// Valeurs modifiables dans l'espace administrateur (Réglages)
+export const trialDays = () => settings().trial_days;
+export const referralDays = () => settings().referral_days;
+export const referralHearts = () => settings().referral_hearts;
+export const welcomeHearts = () => settings().welcome_hearts;
 const REFERRAL_MAX = 30; // parrainages récompensés au maximum par membre
 
 // ───── Catalogue (prix en FCFA) ─────
@@ -20,13 +23,12 @@ export const PRODUCTS = {
   diaspora: { label: "Pass Diaspora", amount: 5000, days: 30, hearts: 20, info: "30 jours de Premium + 20 coups de cœur, pour les Béninois de l'étranger." },
   verif: { label: "Badge Profil vérifié", amount: 1000, info: "Paiement unique. Vérification de votre identité par notre équipe." },
 };
+export const priceOf = (id) => settings().prices[id] ?? PRODUCTS[id].amount;
 
 // ───── État Premium d'un membre ─────
-export const trialEnds = (u) => (u.created_at || 0) + TRIAL_DAYS * DAY;
+export const trialEnds = (u) => (u.created_at || 0) + trialDays() * DAY;
 export const premiumEnds = (u) => Math.max(trialEnds(u), u.premium_until || 0);
 export const isPremium = (u) => Date.now() < premiumEnds(u);
-const adminList = () => (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-export const isAdmin = (u) => adminList().includes(String(u.email || "").toLowerCase());
 
 export function billingInfo(u) {
   const now = Date.now();
@@ -43,8 +45,7 @@ export function billingInfo(u) {
     verification_note: u.verification_note || "",
     ref_code: u.ref_code || null,
     referral_count: u.referral_count || 0,
-    admin: isAdmin(u),
-  };
+    };
 }
 
 // Prolonge le Premium / ajoute des coups de cœur (mise à jour atomique)
@@ -68,12 +69,12 @@ export async function rewardReferral(user) {
   if (!user.referred_by) return;
   const claim = await col.users.updateOne({ _id: user._id, referral_rewarded: { $ne: true } }, { $set: { referral_rewarded: true } });
   if (!claim.modifiedCount) return;
-  await grant(user._id, { days: REFERRAL_DAYS, hearts: REFERRAL_HEARTS });
+  await grant(user._id, { days: referralDays(), hearts: referralHearts() });
   const boss = await col.users.findOneAndUpdate(
     { _id: user.referred_by, referral_count: { $not: { $gte: REFERRAL_MAX } } },
     { $inc: { referral_count: 1 } },
   );
-  if (boss) await grant(boss._id, { days: REFERRAL_DAYS, hearts: REFERRAL_HEARTS });
+  if (boss) await grant(boss._id, { days: referralDays(), hearts: referralHearts() });
 }
 
 // ───── Images (vérification) ─────
@@ -124,6 +125,7 @@ async function fulfill(order) {
   if (order.product === "boost") await grant(order.user_id, { boostHours: 24 });
   else if (order.product === "verif") await col.users.updateOne({ _id: order.user_id }, { $set: { verify_paid: true } });
   else await grant(order.user_id, { days: p.days || 0, hearts: p.hearts || 0 });
+  notifyAdmin("payment", { product: order.product, amount: order.amount, reference: order.reference });
   return true;
 }
 
@@ -147,6 +149,8 @@ async function settle(order) {
   return "pending";
 }
 
+export const recheckOrder = (order) => settle(order);
+
 export function mountBilling(app, { auth, ready, h, err, clean, publicUrl, prod, privateUser }) {
   const SIMULATE = !prod && process.env.PAY_MODE === "simulate" && !fedaEnabled(); // démonstration sans argent, seulement si aucune clé FedaPay
   const baseUrl = (req) => publicUrl || (prod ? "" : req.headers.origin || "http://localhost:5173");
@@ -160,9 +164,9 @@ export function mountBilling(app, { auth, ready, h, err, clean, publicUrl, prod,
     }
     res.json({
       billing: billingInfo(fresh),
-      products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, label: p.label, amount: p.amount, info: p.info })),
+      products: Object.entries(PRODUCTS).map(([id, p]) => ({ id, label: p.label, amount: priceOf(id), info: p.info })),
       payments: fedaEnabled() || SIMULATE,
-      trial_days: TRIAL_DAYS, referral_days: REFERRAL_DAYS, referral_hearts: REFERRAL_HEARTS,
+      trial_days: trialDays(), referral_days: referralDays(), referral_hearts: referralHearts(),
     });
   }));
 
@@ -177,14 +181,14 @@ export function mountBilling(app, { auth, ready, h, err, clean, publicUrl, prod,
     if (product === "verif" && u.verify_paid) return err(res, 409, "Vous avez déjà payé la vérification : envoyez vos pièces.");
     if (!baseUrl(req)) return err(res, 500, "PUBLIC_URL n'est pas configuré.");
     const _id = new ObjectId();
-    const order = { _id, user_id: u._id, product, amount: p.amount, currency: "XOF", status: "pending", reference: `LL-${_id}`, created_at: Date.now() };
+    const order = { _id, user_id: u._id, product, amount: priceOf(product), currency: "XOF", status: "pending", reference: `LL-${_id}`, created_at: Date.now() };
     await col.orders.insertOne(order);
     if (SIMULATE) return res.json({ order: sid(_id), simulate: true });
     try {
       const names = String(u.nom || u.pseudo).split(/\s+/);
       const tx = unwrapTx(await feda("POST", "/transactions", {
         description: `LoveLink – ${p.label}`,
-        amount: p.amount,
+        amount: priceOf(product),
         currency: { iso: "XOF" },
         callback_url: `${baseUrl(req)}/app/boutique?order=${_id}`,
         merchant_reference: order.reference,
@@ -258,34 +262,7 @@ export function mountBilling(app, { auth, ready, h, err, clean, publicUrl, prod,
     const doc_id = await putVerif(doc.buf, `${u._id}-doc`, doc.mime);
     await col.verifications.updateOne({ user_id: u._id }, { $set: { user_id: u._id, selfie_id, doc_id, selfie_type: selfie.mime, doc_type: doc.mime, status: "pending", created_at: Date.now() } }, { upsert: true });
     const nu = await col.users.findOneAndUpdate({ _id: u._id }, { $set: { verification: "pending", verification_note: "" } }, { returnDocument: "after" });
+    notifyAdmin("verification", { pseudo: u.pseudo });
     res.status(201).json({ user: privateUser(nu) });
-  }));
-
-  // ───── Revue par l'équipe (comptes listés dans ADMIN_EMAILS) ─────
-  const admin = h(async (req, res, next) => (isAdmin(req.user) ? next() : err(res, 403, "Accès réservé à l'équipe.")));
-  app.get("/api/admin/verifications", auth, admin, h(async (_req, res) => {
-    const rows = await col.verifications.find({ status: "pending" }).sort({ created_at: 1 }).limit(50).toArray();
-    const users = await col.users.find({ _id: { $in: rows.map((r) => r.user_id) } }).toArray();
-    const by = new Map(users.map((x) => [sid(x._id), x]));
-    res.json({ items: rows.map((r) => ({ id: sid(r.user_id), at: r.created_at, nom: by.get(sid(r.user_id))?.nom, pseudo: by.get(sid(r.user_id))?.pseudo, photo: by.get(sid(r.user_id))?.photos?.[0]?.url || null })) });
-  }));
-  app.get("/api/admin/verifications/:id/:kind(selfie|doc)", auth, admin, h(async (req, res) => {
-    const v = await col.verifications.findOne({ user_id: oid(req.params.id) || null, status: "pending" });
-    const fid = v && (req.params.kind === "selfie" ? v.selfie_id : v.doc_id);
-    if (!fid) return res.status(404).end();
-    res.setHeader("Content-Type", req.params.kind === "selfie" ? v.selfie_type : v.doc_type);
-    res.setHeader("Cache-Control", "no-store");
-    verifBucket.openDownloadStream(fid).on("error", () => res.status(404).end()).pipe(res);
-  }));
-  app.post("/api/admin/verifications/:id", auth, admin, h(async (req, res) => {
-    const uid = oid(req.params.id);
-    const v = uid && (await col.verifications.findOne({ user_id: uid, status: "pending" }));
-    if (!v) return err(res, 404, "Demande introuvable.");
-    const approve = req.body?.decision === "approve";
-    if (approve) await col.users.updateOne({ _id: uid }, { $set: { verified: true, verification: "approved", verification_note: "" } });
-    else await col.users.updateOne({ _id: uid }, { $set: { verification: "rejected", verification_note: clean(req.body?.note, 200) || "Pièces illisibles ou non conformes. Vous pouvez renvoyer vos documents." } });
-    await dropVerifFiles(v);
-    await col.verifications.deleteOne({ _id: v._id }); // on ne garde aucune pièce d'identité
-    res.json({ ok: true });
   }));
 }

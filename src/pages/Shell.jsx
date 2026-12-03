@@ -40,7 +40,7 @@ export default function Shell() {
   const { likesInfo, unread } = useData();
   const loc = useLocation();
   const inChat = /^\/app\/messages\/\d+/.test(loc.pathname);
-  const subpage = /^\/app\/(profil\/|favoris|parametres|securite|aide|boutique|verification|admin)/.test(loc.pathname);
+  const subpage = /^\/app\/(profil\/|favoris|parametres|securite|aide|boutique|verification)/.test(loc.pathname);
   const badge = { matchs: likesInfo.count, messages: unread };
   const left = Math.max(0, Math.ceil((user.premium_until - Date.now()) / 86400000));
 
