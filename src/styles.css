@@ -585,3 +585,7 @@ button.chip:hover{border-color:var(--plum)}
   .w-foot{position:relative;right:auto;bottom:auto;width:auto;justify-content:center;padding:6px 20px max(22px,env(safe-area-inset-bottom));color:#bfa9bb}
   .w-foot a:hover{color:#fff}
 }
+.al-steps{display:flex;align-items:center;gap:8px;justify-content:center;margin:-6px 0 4px}
+.al-steps i{width:34px;height:6px;border-radius:99px;background:rgba(255,255,255,.35);transition:background .3s}.al-steps i.on{background:#00B050}
+.al-steps span{margin-left:6px;font:600 12px 'Inter',sans-serif;color:rgba(255,255,255,.85)}
+.al-pill .sel-pop.up{top:auto;bottom:calc(100% + 8px)}
