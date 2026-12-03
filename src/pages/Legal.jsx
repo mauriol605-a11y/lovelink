@@ -33,7 +33,7 @@ export function Terms() {
       <Contact cfg={cfg} />
 
       <h2>1. Le service</h2>
-      <p>{n} est un service de mise en relation entre adultes au Bénin. Il permet de créer un profil, de découvrir d'autres membres, de les aimer, de les ajouter à ses favoris et d'échanger des messages lorsque l'envie est réciproque (« match »). Le service est actuellement gratuit ; toute future option payante sera annoncée à l'avance et ne s'appliquera jamais sans votre accord.</p>
+      <p>{n} est un service de mise en relation entre adultes au Bénin. Il permet de créer un profil, de découvrir d'autres membres, de les aimer, de les ajouter à ses favoris et d'échanger des messages lorsque l'envie est réciproque (« match »). Chaque nouveau compte profite de 14 jours d'essai gratuit avec toutes les fonctions. Ensuite, les fonctions de base restent gratuites ; certaines options (Premium, boost, coups de cœur, badge « profil vérifié ») sont payantes, en francs CFA, par Mobile Money via FedaPay. Le prix est affiché avant chaque achat ; il n'y a aucun abonnement ni renouvellement automatique.</p>
 
       <h2>2. Réservé aux adultes</h2>
       <p>Le service est strictement réservé aux personnes âgées de 18 ans ou plus. Vous confirmez votre majorité à l'inscription et en indiquant votre date de naissance. Tout compte dont le titulaire est mineur est supprimé sans préavis.</p>

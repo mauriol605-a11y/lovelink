@@ -12,6 +12,9 @@ import Messages from "./pages/Messages.jsx";
 import Profile from "./pages/Profile.jsx";
 import EditProfile from "./pages/EditProfile.jsx";
 import Favorites from "./pages/Favorites.jsx";
+import Boutique from "./pages/Boutique.jsx";
+import Verification from "./pages/Verification.jsx";
+import Admin from "./pages/Admin.jsx";
 import { Settings, Security, Help } from "./pages/Account.jsx";
 import { Terms, Privacy, Credits, NotFound } from "./pages/Legal.jsx";
 
@@ -62,6 +65,9 @@ export default function App() {
           <Route path="profil" element={<Profile />} />
           <Route path="profil/modifier" element={<EditProfile />} />
           <Route path="favoris" element={<Favorites />} />
+          <Route path="boutique" element={<Boutique />} />
+          <Route path="verification" element={<Verification />} />
+          <Route path="admin" element={<Admin />} />
           <Route path="parametres" element={<Settings />} />
           <Route path="securite" element={<Security />} />
           <Route path="aide" element={<Help />} />

@@ -73,6 +73,8 @@ export function Register() {
   const nav = useNavigate();
   // Le nom et l'e-mail sont conservés si l'on revient en arrière ou recharge la page (jamais le mot de passe)
   const [draft, setDraft] = useDraft("ll_register", { nom: "", email: "" });
+  const [qs] = useSearchParams();
+  const [referral, setReferral] = useState((qs.get("ref") || "").toUpperCase());
   const [pw, setPw] = useState({ password: "", confirm: "" });
   const [majeur, setMajeur] = useState(false);
   const [touched, setTouched] = useState({});
@@ -95,7 +97,7 @@ export function Register() {
     if (Object.values(errs).some(Boolean)) return;
     setError(""); setBusy(true);
     try {
-      const d = await api.register({ nom: draft.nom.trim(), email: draft.email.trim(), password: pw.password, majeur: true });
+      const d = await api.register({ nom: draft.nom.trim(), email: draft.email.trim(), password: pw.password, majeur: true, referral: referral.trim() || undefined });
       setUser(d.user);          // la redirection vers « Compléter son profil » se fait automatiquement
       nav("/profil/completer", { replace: true });
     } catch (er) { setError(er.message); } finally { setBusy(false); }
@@ -108,6 +110,7 @@ export function Register() {
         <Field icon="mail" error={show("email")}><input type="email" autoComplete="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} onBlur={blur("email")} placeholder="Adresse e-mail" /></Field>
         <Field icon="lock" error={show("password")}><PasswordInput value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} onBlur={blur("password")} autoComplete="new-password" placeholder="Mot de passe" /></Field>
         <Field icon="lock" error={show("confirm")}><PasswordInput value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} onBlur={blur("confirm")} autoComplete="new-password" placeholder="Confirmer le mot de passe" /></Field>
+        <Field icon="gift"><input value={referral} onChange={(e) => setReferral(e.target.value.toUpperCase())} maxLength={12} placeholder="Code de parrainage (facultatif)" autoCapitalize="characters" /></Field>
         <label className="check mt"><input type="checkbox" checked={majeur} onChange={(e) => setMajeur(e.target.checked)} /><span>J'ai 18 ans ou plus et j'accepte les <Link to="/conditions" target="_blank">conditions d'utilisation</Link>.</span></label>
         {show("majeur") && <p className="ferr">{show("majeur")}</p>}
         {error && <p className="banner err" role="alert">{error}</p>}

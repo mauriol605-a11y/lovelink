@@ -19,7 +19,23 @@ services:
       - key: MONGODB_URI
         sync: false          # à renseigner : adresse MongoDB Atlas
       - key: PUBLIC_URL
-        sync: false          # à renseigner : https://ton-site.onrender.com (ou ton domaine)
+        sync: false          # à renseigner : adresse publique du site (celle de Cloudflare Pages, ou ton domaine)
+      - key: MONGODB_DB
+        value: lovelink
+      - key: TRUST_PROXY
+        value: 2             # Cloudflare (front) puis Render ; mettre 1 si le site est servi directement par Render
+      - key: ADMIN_EMAILS
+        sync: false          # e-mails des administrateurs (validation des badges)
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: FEDAPAY_SECRET_KEY
+        sync: false          # optionnel tant que les paiements ne sont pas activés
+      - key: FEDAPAY_WEBHOOK_SECRET
+        sync: false
       - key: SITE_NAME
         value: LoveLink
       - key: COMPANY_NAME

@@ -2,13 +2,14 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api.js";
 import { useAuth, useData } from "../context.jsx";
-import { Avatar, Icon, ago, photoStyle } from "../ui.jsx";
+import { Avatar, Icon, Verified, ago, photoStyle } from "../ui.jsx";
 import { MatchOverlay } from "./Discover.jsx";
 import ProfileModal from "./ProfileModal.jsx";
 
 export default function Matches() {
   const { say } = useAuth();
-  const { matches, likes, refresh } = useData();
+  const { matches, likes, likesInfo, refresh } = useData();
+  const hidden = Math.max(0, likesInfo.count - likes.length);
   const nav = useNavigate();
   const [info, setInfo] = useState(null);
   const [match, setMatch] = useState(null);
@@ -63,6 +64,14 @@ export default function Matches() {
         </>
       )}
 
+      {likesInfo.locked && hidden > 0 && (
+        <Link to="/app/boutique" className="locked-likes">
+          <div className="blurfaces" aria-hidden="true"><i /><i /><i /></div>
+          <div><h3>{hidden} personne{hidden > 1 ? "s" : ""} {hidden > 1 ? "vous ont" : "vous a"} liké</h3><p>Passez Premium pour les voir et leur répondre tout de suite.</p></div>
+          <Icon n="chev" size={18} />
+        </Link>
+      )}
+
       {likes.length > 0 && (
         <>
           <div className="sec-head"><h2>Ils vous ont liké</h2><span className="muted small">{likes.length}</span></div>
@@ -72,7 +81,7 @@ export default function Matches() {
                 <div className="photo" style={photoStyle(u)} />
                 {!u.photos.length && <span className="bigi sm">{u.pseudo[0]}</span>}
                 <div className="linfo">
-                  <h3>{u.pseudo}, {u.age}</h3><p>{u.ville}</p>
+                  <h3>{u.pseudo}, {u.age}{u.verified && <Verified size={15} />}</h3><p>{u.super ? "⚡ Coup de cœur · " : ""}{u.ville}</p>
                   <div className="lbtns" onClick={(e) => e.stopPropagation()}>
                     <button className="act nope xs" onClick={() => answer(u, "pass")} aria-label="Passer"><Icon n="x" size={18} /></button>
                     <button className="act love xs" onClick={() => answer(u, "like")} aria-label="Aimer en retour"><Icon n="heart" fill size={18} /></button>

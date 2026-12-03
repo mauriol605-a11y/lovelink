@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api, VILLES, ENVIES } from "../api.js";
 import { useAuth, useData } from "../context.jsx";
-import { Avatar, Btn, Field, Icon, photoStyle } from "../ui.jsx";
+import { Avatar, Btn, Field, Icon, Verified, photoStyle } from "../ui.jsx";
 import Select from "../Select.jsx";
 import ProfileModal from "./ProfileModal.jsx";
 
@@ -63,7 +63,7 @@ function Card({ u, top, x = 0, y = 0, drag, gone, handlers, depth = 0, onInfo })
         </>
       )}
       <div className="cinfo">
-        <div className="nm"><h3>{u.pseudo}, {u.age}</h3>{u.online && <span className="dot-on inline" title="En ligne" />}</div>
+        <div className="nm"><h3>{u.pseudo}, {u.age}</h3>{u.verified && <Verified />}{u.super && <span className="tag-super"><Icon n="bolt" size={13} /> Coup de cœur</span>}{u.online && <span className="dot-on inline" title="En ligne" />}</div>
         <p className="loc"><Icon n="pin" size={15} /> {[u.quartier, u.ville].filter(Boolean).join(" · ")}</p>
         {u.bio && <p className="bio">{u.bio}</p>}
         <div className="cchips"><span className="chip fixed">{u.envie}</span>{u.interests?.slice(0, 2).map((t) => <span key={t} className="chip fixed soft">{t}</span>)}</div>
@@ -75,7 +75,8 @@ function Card({ u, top, x = 0, y = 0, drag, gone, handlers, depth = 0, onInfo })
 
 // ───── Pile de cartes ─────
 function Deck({ initial, onSwipe, onEmpty, onInfo }) {
-  const { say } = useAuth();
+  const { user, say } = useAuth();
+  const nav = useNavigate();
   const [queue, setQueue] = useState(initial);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [drag, setDrag] = useState(false);
@@ -87,19 +88,20 @@ function Deck({ initial, onSwipe, onEmpty, onInfo }) {
 
   useEffect(() => { if (!top) onEmpty(); }, [top, onEmpty]);
 
-  const decide = useCallback((kind) => {
+  const decide = useCallback((kind, heart = false) => {
     if (!queue[0] || busy.current) return;
+    if (heart && !(user.hearts > 0)) { say("Plus de coup de cœur : rendez-vous à la boutique."); nav("/app/boutique"); return; }
     busy.current = true;
     const u = queue[0];
     setGone(true);
     setPos(kind === "like" ? { x: 800, y: 40 } : { x: -800, y: 40 });
-    onSwipe(u, kind);
+    onSwipe(u, kind, heart);
     setTimeout(() => { setQueue((q) => q.slice(1)); setPos({ x: 0, y: 0 }); setGone(false); busy.current = false; }, 300);
-  }, [queue, onSwipe]);
+  }, [queue, onSwipe, user.hearts, say, nav]);
 
   const rewind = async () => {
     if (busy.current) return;
-    try { const d = await api.undo(); setQueue((q) => [d.user, ...q]); } catch (e) { say(e.message); }
+    try { const d = await api.undo(); setQueue((q) => [d.user, ...q]); } catch (e) { say(e.message); if (e.status === 402) nav("/app/boutique"); }
   };
   const favorite = async () => {
     if (!top) return;
@@ -151,6 +153,7 @@ function Deck({ initial, onSwipe, onEmpty, onInfo }) {
         <button className="act dark" onClick={rewind} aria-label="Retour arrière" title="Retour arrière"><Icon n="undo" size={22} /></button>
         <button className="act nope" onClick={() => decide("pass")} aria-label="Passer" title="Passer (←)"><Icon n="x" size={30} /></button>
         <button className="act love" onClick={() => decide("like")} aria-label="Aimer" title="Aimer (→)"><Icon n="heart" fill size={30} /></button>
+        <button className="act gold" onClick={() => decide("like", true)} aria-label={`Coup de cœur (${user.hearts} restants)`} title={`Coup de cœur : ${user.hearts} restant(s)`}><Icon n="bolt" size={22} /><em>{user.hearts}</em></button>
         <button className={`act dark ${top.fav ? "fav" : ""}`} onClick={favorite} aria-label="Ajouter aux favoris" aria-pressed={!!top.fav} title="Favoris"><Icon n="star" fill={!!top.fav} size={22} /></button>
       </div>
     </>
@@ -158,12 +161,13 @@ function Deck({ initial, onSwipe, onEmpty, onInfo }) {
 }
 
 export default function Discover() {
-  const { user, say } = useAuth();
+  const { user, say, refreshUser } = useAuth();
   const { refresh } = useData();
   const [users, setUsers] = useState(null);
   const [genre, setGenre] = useState("");     // "" = selon mes préférences
   const [ville, setVille] = useState("");
   const [envie, setEnvie] = useState("");
+  const [verifie, setVerifie] = useState(false);
   const [filters, setFilters] = useState(false);
   const [match, setMatch] = useState(null);
   const [info, setInfo] = useState(null);
@@ -173,13 +177,13 @@ export default function Discover() {
   useEffect(() => {
     let alive = true;
     setUsers(null); setEmpty(false);
-    api.discover({ genre: genre || user.cherche, ville, envie }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
+    api.discover({ genre: genre || user.cherche, ville, envie, verifie: verifie ? "1" : "" }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
     return () => { alive = false; };
-  }, [genre, ville, envie, round, say, user.cherche]);
+  }, [genre, ville, envie, verifie, round, say, user.cherche]);
 
-  const onSwipe = useCallback((u, kind) => {
-    api.swipe(u.id, kind).then((d) => { if (d.match) setMatch(d.user); refresh(); }).catch((e) => say(e.message));
-  }, [refresh, say]);
+  const onSwipe = useCallback((u, kind, heart) => {
+    api.swipe(u.id, kind, heart).then((d) => { if (d.match) setMatch(d.user); refresh(); if (heart) refreshUser(); }).catch((e) => say(e.message));
+  }, [refresh, refreshUser, say]);
   const onEmpty = useCallback(() => setEmpty(true), []);
   const none = users && (users.length === 0 || empty);
   const chip = (k, label) => <button className={`chip ${(genre || "tous") === k ? "on" : ""}`} onClick={() => setGenre(k === "tous" && user.cherche === "tous" ? "" : k)}>{label}</button>;
@@ -187,7 +191,7 @@ export default function Discover() {
   return (
     <section className="discover">
       <div className="d-filters">
-        <div className="chips">{chip("tous", "Tous")}{chip("femmes", "Femmes")}{chip("hommes", "Hommes")}</div>
+        <div className="chips">{chip("tous", "Tous")}{chip("femmes", "Femmes")}{chip("hommes", "Hommes")}<button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
         <button className="iconbtn" onClick={() => setFilters(true)} aria-label="Filtres de recherche"><Icon n="sliders" size={22} />{(ville || envie) && <span className="bell-dot" />}</button>
       </div>
 
@@ -198,7 +202,7 @@ export default function Discover() {
           <div className="empty-ic"><Icon n="users" size={40} /></div>
           <h2>Plus personne à découvrir</h2>
           <p>Élargissez vos filtres ou ajustez votre tranche d'âge dans les paramètres. Revenez bientôt : dès que de nouveaux membres s'inscrivent, ils apparaissent ici.</p>
-          <button className="btn" onClick={() => { setGenre(""); setVille(""); setEnvie(""); setRound((n) => n + 1); }}>Actualiser</button>
+          <button className="btn" onClick={() => { setGenre(""); setVille(""); setEnvie(""); setVerifie(false); setRound((n) => n + 1); }}>Actualiser</button>
         </div>
       )}
 
@@ -206,6 +210,7 @@ export default function Discover() {
         <div className="sheet-bg" onMouseDown={(e) => e.target === e.currentTarget && setFilters(false)}>
           <div className="sheet">
             <h3>Filtres de recherche</h3>
+            {!user.premium && <p className="banner err">Les filtres de ville et d'envie font partie de Premium. <Link to="/app/boutique" className="gold">Voir la boutique</Link></p>}
             <Field label="Ville"><Select value={ville} onChange={(e) => setVille(e.target.value)} options={[{ value: "", label: "Toutes les villes" }, ...VILLES]} /></Field>
             <Field label="Ce qu'ils cherchent"><Select value={envie} onChange={(e) => setEnvie(e.target.value)} options={[{ value: "", label: "Peu importe" }, ...ENVIES]} /></Field>
             <div className="row-btns">

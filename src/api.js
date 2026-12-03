@@ -39,7 +39,7 @@ export const api = {
   deletePhoto: (id) => call("DELETE", `/api/me/photos/${id}`),
   // découverte
   discover: (q) => call("GET", "/api/discover?" + new URLSearchParams(q)),
-  swipe: (to, kind) => call("POST", "/api/swipe", { to, kind }),
+  swipe: (to, kind, heart = false) => call("POST", "/api/swipe", { to, kind, heart }),
   undo: () => call("POST", "/api/swipe/undo"),
   likes: () => call("GET", "/api/likes"),
   favorites: () => call("GET", "/api/favorites"),
@@ -49,6 +49,15 @@ export const api = {
   matches: () => call("GET", "/api/matches"),
   messages: (id, after = 0) => call("GET", `/api/messages/${id}?after=${after}`),
   send: (id, body) => call("POST", `/api/messages/${id}`, { body }),
+  // boutique, paiements, vérification, parrainage
+  billing: () => call("GET", "/api/billing"),
+  orders: () => call("GET", "/api/pay/orders"),
+  checkout: (product) => call("POST", "/api/pay/checkout", { product }),
+  confirmPay: (order) => call("POST", "/api/pay/confirm", { order }),
+  simulatePay: (order) => call("POST", "/api/pay/simulate", { order }),
+  submitVerification: (selfie, doc) => call("POST", "/api/me/verification", { selfie, doc }),
+  adminVerifs: () => call("GET", "/api/admin/verifications"),
+  adminDecide: (id, decision, note) => call("POST", `/api/admin/verifications/${id}`, { decision, note }),
   // sécurité et aide
   blocks: () => call("GET", "/api/blocks"),
   block: (id) => call("POST", `/api/block/${id}`),

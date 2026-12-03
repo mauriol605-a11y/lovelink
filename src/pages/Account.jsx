@@ -127,7 +127,8 @@ export function Security() {
 
 // ───────── Aide et support ─────────
 const FAQ = [
-  ["C'est gratuit ?", "Oui, tout est gratuit pour le moment : likes illimités, favoris, retour arrière et messages."],
+  ["C'est gratuit ?", "Les 14 premiers jours sont entièrement gratuits (Premium inclus). Ensuite, les likes, les matchs, les favoris et la messagerie restent gratuits ; voir qui vous a liké, le retour arrière et les filtres se débloquent avec un pass, et le boost, les coups de cœur et le badge vérifié s'achètent à l'unité, en Mobile Money."],
+  ["Comment fonctionne le parrainage ?", "Partagez votre code (Boutique). Quand un ami s'inscrit avec et termine son profil, vous gagnez chacun 7 jours de Premium et 3 coups de cœur."],
   ["Qui peut voir mon profil ?", "Les membres de LoveLink, avec votre prénom, votre âge, votre ville, vos photos et votre présentation. Jamais votre e-mail."],
   ["Comment annuler un « Passer » ?", "Sur l'écran Découvrir, le bouton « retour arrière » annule votre dernier swipe, tant qu'il n'a pas donné de match."],
   ["Comment bloquer ou signaler quelqu'un ?", "Ouvrez la conversation, touchez les trois points puis « Bloquer » ou « Signaler ». Vous pouvez débloquer dans Confidentialité & sécurité."],

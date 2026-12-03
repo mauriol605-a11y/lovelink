@@ -21,12 +21,14 @@ export function AuthProvider({ children }) {
     setUnauthorizedHandler(() => setUser(null));
   }, []);
 
+  const refreshUser = useCallback(() => api.me().then((d) => setUser(d.user)).catch(() => {}), []);
+
   const logout = useCallback(async () => {
     await api.logout().catch(() => {});
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, setUser, logout, say }), [user, logout, say]);
+  const value = useMemo(() => ({ user, setUser, refreshUser, logout, say }), [user, refreshUser, logout, say]);
   return (
     <AuthCtx.Provider value={value}>
       {children}
@@ -42,10 +44,11 @@ export const useData = () => useContext(DataCtx);
 export function DataProvider({ children }) {
   const [matches, setMatches] = useState([]);
   const [likes, setLikes] = useState([]);
+  const [likesInfo, setLikesInfo] = useState({ locked: false, count: 0 });
 
   const refresh = useCallback(() => {
     api.matches().then((d) => setMatches(d.matches)).catch(() => {});
-    api.likes().then((d) => setLikes(d.users)).catch(() => {});
+    api.likes().then((d) => { setLikes(d.users); setLikesInfo({ locked: !!d.locked, count: d.count ?? d.users.length }); }).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -57,6 +60,6 @@ export function DataProvider({ children }) {
   }, [refresh]);
 
   const unread = matches.reduce((n, m) => n + (m.unread || 0), 0);
-  const value = useMemo(() => ({ matches, likes, unread, refresh }), [matches, likes, unread, refresh]);
+  const value = useMemo(() => ({ matches, likes, likesInfo, unread, refresh }), [matches, likes, likesInfo, unread, refresh]);
   return <DataCtx.Provider value={value}>{children}</DataCtx.Provider>;
 }

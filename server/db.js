@@ -8,6 +8,7 @@ const PROD = process.env.NODE_ENV === "production" || process.argv.includes("--p
 export const col = {};
 export let db = null;
 export let photoBucket = null;
+export let verifBucket = null;
 let client = null;
 let dev = null;
 
@@ -28,8 +29,9 @@ export async function connect({ log = console.log, uri: forcedUri, dbName } = {}
   client = new MongoClient(uri, { serverSelectionTimeoutMS: 10000, maxPoolSize: Number(process.env.MONGODB_POOL_MAX || 20) });
   await client.connect();
   db = client.db(dbName || dbNameFrom(uri));
-  for (const n of ["users", "sessions", "swipes", "favorites", "messages", "blocks", "reports", "reset_tokens", "support", "counters"]) col[n] = db.collection(n);
+  for (const n of ["users", "sessions", "swipes", "favorites", "messages", "blocks", "reports", "reset_tokens", "support", "counters", "orders", "verifications"]) col[n] = db.collection(n);
   photoBucket = new GridFSBucket(db, { bucketName: "photos" });
+  verifBucket = new GridFSBucket(db, { bucketName: "verifs" }); // pièces de vérification : privées, supprimées après décision
   await ensureIndexes();
   return db.databaseName;
 }
@@ -62,6 +64,12 @@ export async function ensureIndexes() {
     col.reset_tokens.createIndex({ expireAt: 1 }, { expireAfterSeconds: 0 }),
     col.reports.createIndex({ to_id: 1 }),
     col.support.createIndex({ created_at: -1 }),
+    col.users.createIndex({ ref_code: 1 }, { unique: true, partialFilterExpression: { ref_code: { $type: "string" } } }),
+    col.orders.createIndex({ user_id: 1, created_at: -1 }),
+    col.orders.createIndex({ reference: 1 }, { unique: true }),
+    col.orders.createIndex({ fedapay_id: 1 }, { unique: true, partialFilterExpression: { fedapay_id: { $type: "number" } } }),
+    col.verifications.createIndex({ user_id: 1 }, { unique: true }),
+    col.verifications.createIndex({ status: 1, created_at: 1 }),
   ]);
 }
 

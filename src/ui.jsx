@@ -54,6 +54,8 @@ const P = {
   out: "M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9", send: "M22 2L11 13M22 2l-7 20-4-9-9-4z", plus: "M12 5v14M5 12h14",
   pin: "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z", smile: "M12 22a10 10 0 100-20 10 10 0 000 20zM8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01",
   dots: "M12 5v.01M12 12v.01M12 19v.01", info: "M12 11v6M12 7v.01", edit: "M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4",
+  bolt: "M13 2L4 14h7l-1 8 9-12h-7z", gift: "M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 9 8.500 6.500 11 3 12 9zM12 9s3 0 3.500-2.500S13 3 12 9z",
+  badge: "M12 2l2.400 2 3.100-.4 1 3 2.700 1.600-.9 3 .9 3-2.700 1.600-1 3-3.100-.4L12 22l-2.400-2-3.100.4-1-3L2.800 15.800l.9-3-.9-3L5.500 8.200l1-3 3.100.4zM8.500 12l2.500 2.500 4.500-5",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", users: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 3.100a4 4 0 010 7.800M22 21c0-3-1.500-5-4-5.700",
 };
 export function Icon({ n, size = 22, fill = false, className = "" }) {
@@ -65,6 +67,9 @@ export function Icon({ n, size = 22, fill = false, className = "" }) {
     </svg>
   );
 }
+
+// ───── Badge « profil vérifié » ─────
+export const Verified = ({ size = 18 }) => <span className="vbadge" title="Profil vérifié" aria-label="Profil vérifié"><Icon n="badge" size={size} /></span>;
 
 // ───── Avatar ─────
 export function Avatar({ u, size = 48, ring = false, online = false, className = "" }) {

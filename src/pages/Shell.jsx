@@ -6,11 +6,11 @@ import { Avatar, Icon, Logo } from "../ui.jsx";
 const ITEMS = [["decouvrir", "Découvrir", "home"], ["matchs", "Matchs", "heart"], ["messages", "Messages", "chat"], ["profil", "Profil", "user"]];
 
 function Bell() {
-  const { matches, likes, unread } = useData();
+  const { matches, likesInfo, unread } = useData();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const fresh = matches.filter((m) => !m.last_body);
-  const total = fresh.length + likes.length + unread;
+  const total = fresh.length + likesInfo.count + unread;
   useEffect(() => {
     const close = (e) => ref.current && !ref.current.contains(e.target) && setOpen(false);
     document.addEventListener("mousedown", close);
@@ -28,7 +28,7 @@ function Bell() {
           {total === 0 && <p className="muted small pad">Rien de nouveau pour le moment.</p>}
           {unread > 0 && <Link to="/app/messages"><Icon n="chat" size={18} /> {unread} message{unread > 1 ? "s" : ""} non lu{unread > 1 ? "s" : ""}</Link>}
           {fresh.slice(0, 3).map((m) => <Link key={m.id} to={`/app/messages/${m.id}`}><Icon n="heart" fill size={18} /> Nouveau match avec {m.pseudo}</Link>)}
-          {likes.length > 0 && <Link to="/app/matchs"><Icon n="star" fill size={18} /> {likes.length} personne{likes.length > 1 ? "s" : ""} {likes.length > 1 ? "vous ont" : "vous a"} liké</Link>}
+          {likesInfo.count > 0 && <Link to="/app/matchs"><Icon n="star" fill size={18} /> {likesInfo.count} personne{likesInfo.count > 1 ? "s" : ""} {likesInfo.count > 1 ? "vous ont" : "vous a"} liké</Link>}
         </div>
       )}
     </div>
@@ -37,11 +37,12 @@ function Bell() {
 
 export default function Shell() {
   const { user, logout } = useAuth();
-  const { likes, unread } = useData();
+  const { likesInfo, unread } = useData();
   const loc = useLocation();
   const inChat = /^\/app\/messages\/\d+/.test(loc.pathname);
-  const subpage = /^\/app\/(profil\/|favoris|parametres|securite|aide)/.test(loc.pathname);
-  const badge = { matchs: likes.length, messages: unread };
+  const subpage = /^\/app\/(profil\/|favoris|parametres|securite|aide|boutique|verification|admin)/.test(loc.pathname);
+  const badge = { matchs: likesInfo.count, messages: unread };
+  const left = Math.max(0, Math.ceil((user.premium_until - Date.now()) / 86400000));
 
   return (
     <div className={`app ${inChat ? "in-chat" : ""} ${subpage ? "in-sub" : ""}`}>
@@ -66,6 +67,13 @@ export default function Shell() {
           <Link to="/app"><Logo size={32} /></Link>
           <div className="topbar-r"><Bell /><Link to="profil"><Avatar u={user} size={38} ring /></Link></div>
         </header>
+        {!subpage && !inChat && (user.on_trial || !user.premium) && (
+          <Link to="/app/boutique" className={`trialbar ${user.premium ? "" : "ended"}`}>
+            <Icon n="star" fill size={16} />
+            {user.premium ? `Essai gratuit : ${left} jour${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}` : "Essai terminé : passez Premium pour revoir qui vous a liké"}
+            <Icon n="chev" size={14} />
+          </Link>
+        )}
         <main className="stage"><Outlet /></main>
       </div>
 

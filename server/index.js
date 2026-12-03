@@ -8,6 +8,11 @@ import {
   hashPassword, checkPassword, sha256, ageFrom, dateYearsAgo,
 } from "./db.js";
 import { sendMail, emailEnabled } from "./mailer.js";
+import { cloudinaryEnabled, uploadImage, deleteImage } from "./cloudinary.js";
+import { mountBilling, billingInfo, isPremium, newRefCode, rewardReferral, dropVerifFiles, WELCOME_HEARTS } from "./billing.js";
+
+// Supprime une photo, où qu'elle soit stockée (Cloudinary ou GridFS)
+const removePhoto = (p) => (p.cloud_id ? deleteImage(p.cloud_id) : photoBucket.delete(p.id).catch(() => {}));
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PROD = process.env.NODE_ENV === "production" || process.argv.includes("--prod");
@@ -28,7 +33,9 @@ const DAY = 86400000;
 const app = express();
 app.disable("x-powered-by");
 // Derrière un hébergeur (Render, Railway, Nginx…), l'adresse IP réelle vient de l'en-tête X-Forwarded-For
-app.set("trust proxy", process.env.TRUST_PROXY === "0" ? false : 1);
+// TRUST_PROXY : 0 = serveur exposé directement ; 1 (défaut) = un proxy (Render) ; 2 = Cloudflare puis Render
+const hops = process.env.TRUST_PROXY === undefined || process.env.TRUST_PROXY === "" ? 1 : Number(process.env.TRUST_PROXY);
+app.set("trust proxy", Number.isInteger(hops) && hops > 0 ? hops : false);
 
 // ───────── sécurité : en-têtes et vérification d'origine ─────────
 app.use((req, res, next) => {
@@ -39,7 +46,7 @@ app.use((req, res, next) => {
   if (PROD) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     res.setHeader("Content-Security-Policy",
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+      "default-src 'self'; img-src 'self' data: blob: https://res.cloudinary.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
       "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
   }
   next();
@@ -59,7 +66,7 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.json({ limit: "6mb" }));
+app.use(express.json({ limit: "12mb", verify: (req, _res, buf) => { if (req.url.startsWith("/api/pay/webhook")) req.rawBody = buf.toString("utf8"); } }));
 
 // ───────── utilitaires ─────────
 const err = (res, code, message) => res.status(code).json({ error: message });
@@ -99,12 +106,12 @@ function publicUser(u) {
   return {
     id: sid(u._id), pseudo: u.pseudo, age: ageFrom(u.birth_date), genre: u.genre, ville: u.ville, quartier: u.quartier,
     envie: u.envie, bio: u.bio, interests: u.interests || [], photos: ph, photo: ph[0]?.url ?? null,
-    online: isOnline(u), last_seen: u.last_seen ?? null,
+    online: isOnline(u), last_seen: u.last_seen ?? null, verified: !!u.verified,
   };
 }
 const privateUser = (u) => ({
   ...publicUser(u), nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
-  age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done,
+  age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done, ...billingInfo(u),
 });
 
 const auth = h(async (req, res, next) => {
@@ -154,17 +161,29 @@ app.post("/api/auth/register", h(async (req, res) => {
   if (b.majeur !== true) return err(res, 400, "Tu dois confirmer avoir 18 ans ou plus.");
   const { salt, hash } = hashPassword(String(b.password));
   const now = Date.now();
+  let referrer = null;
+  const refIn = clean(b.referral, 20).toUpperCase();
+  if (refIn) {
+    referrer = await col.users.findOne({ ref_code: refIn }, { projection: { _id: 1 } });
+    if (!referrer) return err(res, 400, "Ce code de parrainage n'existe pas.");
+  }
   const doc = {
     email, pass_salt: salt, pass_hash: hash, nom, pseudo: nom.split(/\s+/)[0].slice(0, 20), birth_date: null,
     genre: "", cherche: "tous", ville: "", quartier: "", envie: "Du flirt", bio: "", interests: [], photos: [],
     age_min: 18, age_max: 99, profile_done: false, last_seen: now, created_at: now,
+    hearts: WELCOME_HEARTS, referred_by: referrer?._id ?? null,
   };
-  try {
-    const r = await col.users.insertOne(doc);
-    doc._id = r.insertedId;
-  } catch (e) {
-    if (e.code === 11000) return err(res, 409, "Un compte existe déjà avec cet e-mail. Connecte-toi plutôt.");
-    throw e;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      doc.ref_code = newRefCode();
+      const r = await col.users.insertOne(doc);
+      doc._id = r.insertedId;
+      break;
+    } catch (e) {
+      if (e.code === 11000 && e.keyPattern?.ref_code && attempt < 4) continue; // code de parrainage déjà pris : on en tire un autre
+      if (e.code === 11000) return err(res, 409, "Un compte existe déjà avec cet e-mail. Connecte-toi plutôt.");
+      throw e;
+    }
   }
   await setSession(res, doc._id, true);
   res.status(201).json({ user: privateUser(doc) });
@@ -261,7 +280,8 @@ app.put("/api/me", auth, h(async (req, res) => {
     quartier: clean(b.quartier ?? cur.quartier, 40), envie, bio: clean(b.bio ?? cur.bio, 300),
     interests, age_min: amin, age_max: amax, profile_done: done,
   };
-  const u = await col.users.findOneAndUpdate({ _id: cur._id }, { $set: set }, { returnDocument: "after" });
+  let u = await col.users.findOneAndUpdate({ _id: cur._id }, { $set: set }, { returnDocument: "after" });
+  if (done && !cur.profile_done) { await rewardReferral(u); u = await col.users.findOne({ _id: cur._id }); }
   res.json({ user: privateUser(u) });
 }));
 
@@ -278,7 +298,9 @@ app.put("/api/me/password", auth, h(async (req, res) => {
 app.delete("/api/me", auth, h(async (req, res) => {
   if (!checkPassword(String(req.body?.password || ""), req.user.pass_salt, req.user.pass_hash)) return err(res, 401, "Mot de passe incorrect.");
   const me = req.user._id;
-  for (const p of req.user.photos || []) await photoBucket.delete(p.id).catch(() => {});
+  for (const p of req.user.photos || []) await removePhoto(p);
+  await dropVerifFiles(await col.verifications.findOne({ user_id: me }));
+  await col.verifications.deleteMany({ user_id: me });
   await Promise.all([
     col.sessions.deleteMany({ user_id: me }),
     col.swipes.deleteMany({ $or: [{ from_id: me }, { to_id: me }] }),
@@ -306,6 +328,14 @@ app.post("/api/me/photos", auth, h(async (req, res) => {
     (m[1] === "image/webp" && sig.subarray(0, 4).toString() === "RIFF" && sig.subarray(8, 12).toString() === "WEBP");
   if (!okSig) return err(res, 400, "Ce fichier n'est pas une vraie image.");
   const ext = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[m[1]];
+  if (cloudinaryEnabled) {
+    const id = new ObjectId();
+    let up;
+    try { up = await uploadImage(`data:${m[1]};base64,${m[2]}`, `${req.user._id}_${id}`); }
+    catch (e) { console.error("[cloudinary]", e.message); return err(res, 502, "Impossible d'enregistrer la photo pour le moment. Réessaie."); }
+    const u = await col.users.findOneAndUpdate({ _id: req.user._id }, { $push: { photos: { id, url: up.url, cloud_id: up.public_id } } }, { returnDocument: "after" });
+    return res.status(201).json({ user: privateUser(u) });
+  }
   const id = await new Promise((resolve, reject) => {
     const up = photoBucket.openUploadStream(`${req.user._id}.${ext}`, { metadata: { owner: req.user._id, contentType: m[1] } });
     up.once("error", reject);
@@ -320,8 +350,9 @@ app.delete("/api/me/photos/:id", auth, h(async (req, res) => {
   const id = oid(req.params.id);
   const has = id && (req.user.photos || []).some((p) => p.id.equals(id));
   if (!has) return err(res, 404, "Photo introuvable.");
+  const photo = req.user.photos.find((p) => p.id.equals(id));
   const u = await col.users.findOneAndUpdate({ _id: req.user._id }, { $pull: { photos: { id } } }, { returnDocument: "after" });
-  await photoBucket.delete(id).catch(() => {});
+  await removePhoto(photo);
   res.json({ user: privateUser(u) });
 }));
 
@@ -350,16 +381,26 @@ app.get("/api/discover", auth, ready, h(async (req, res) => {
     profile_done: true, _id: { $nin: exclude }, genre: { $in: want },
     birth_date: { $lte: dateYearsAgo(me.age_min), $gt: dateYearsAgo(me.age_max + 1) },
   };
-  if (VILLES.includes(ville)) filter.ville = ville;
-  if (ENVIES.includes(envie)) filter.envie = envie;
+  // Filtres de ville et d'envie : réservés à Premium (essai gratuit compris)
+  if (isPremium(me)) {
+    if (VILLES.includes(ville)) filter.ville = ville;
+    if (ENVIES.includes(envie)) filter.envie = envie;
+  }
+  if (req.query.verifie === "1") filter.verified = true;
+  const now = Date.now();
+  const heartedMe = new Set((await col.swipes.find({ to_id: me._id, kind: "like", super: true }, { projection: { from_id: 1 } }).toArray()).map((x) => sid(x.from_id)));
   const rows = await col.users.find(filter).sort({ created_at: -1 }).limit(300).toArray();
   const favs = new Set((await col.favorites.find({ user_id: me._id }).toArray()).map((f) => sid(f.target_id)));
   const list = rows
     .filter((u) => u.cherche === "tous" || (u.cherche === "hommes" && me.genre === "homme") || (u.cherche === "femmes" && me.genre === "femme") || me.genre === "autre")
     .filter((u) => myAge >= u.age_min && myAge <= u.age_max)
-    .sort((a, b) => (b.ville === me.ville) - (a.ville === me.ville))
+    // Ordre : profils « boostés », puis ceux qui m'ont envoyé un coup de cœur, puis ma ville
+    .sort((a, b) => {
+      const score = (u) => ((u.boost_until || 0) > now ? 4 : 0) + (heartedMe.has(sid(u._id)) ? 2 : 0) + (u.ville === me.ville ? 1 : 0);
+      return score(b) - score(a);
+    })
     .slice(0, 80);
-  res.json({ users: list.map((u) => ({ ...publicUser(u), fav: favs.has(sid(u._id)) })) });
+  res.json({ users: list.map((u) => ({ ...publicUser(u), fav: favs.has(sid(u._id)), super: heartedMe.has(sid(u._id)) })) });
 }));
 
 app.post("/api/swipe", auth, ready, h(async (req, res) => {
@@ -367,17 +408,22 @@ app.post("/api/swipe", auth, ready, h(async (req, res) => {
   const kind = req.body?.kind === "like" ? "like" : "pass";
   const target = to && !to.equals(req.user._id) && (await col.users.findOne({ _id: to, profile_done: true }));
   if (!target || (await blocked(req.user._id, to))) return err(res, 404, "Profil introuvable.");
-  await col.swipes.updateOne({ from_id: req.user._id, to_id: to }, { $set: { kind, created_at: Date.now() } }, { upsert: true });
+  const heart = kind === "like" && req.body?.heart === true;
+  if (heart && !(await col.users.updateOne({ _id: req.user._id, hearts: { $gte: 1 } }, { $inc: { hearts: -1 } })).modifiedCount)
+    return err(res, 402, "Tu n'as plus de coup de cœur. Passe par la boutique pour en obtenir.");
+  await col.swipes.updateOne({ from_id: req.user._id, to_id: to }, { $set: { kind, super: heart, created_at: Date.now() } }, { upsert: true });
   const match = kind === "like" && (await matched(req.user._id, to));
   res.json({ match, user: match ? publicUser(target) : null });
 }));
 
 // Retour arrière : annule le dernier swipe (impossible s'il a donné un match)
 app.post("/api/swipe/undo", auth, ready, h(async (req, res) => {
+  if (!isPremium(req.user)) return err(res, 402, "Le retour arrière fait partie de Premium.");
   const [last] = await col.swipes.find({ from_id: req.user._id }).sort({ created_at: -1, _id: -1 }).limit(1).toArray();
   if (!last) return err(res, 404, "Rien à annuler.");
   if (await matched(req.user._id, last.to_id)) return err(res, 409, "Impossible : c'est déjà un match.");
   await col.swipes.deleteOne({ _id: last._id });
+  if (last.super) await col.users.updateOne({ _id: req.user._id }, { $inc: { hearts: 1 } }); // coup de cœur remboursé
   res.json({ user: publicUser(await col.users.findOne({ _id: last.to_id })) });
 }));
 
@@ -389,7 +435,12 @@ app.get("/api/likes", auth, ready, h(async (req, res) => {
   const ids = received.map((s) => s.from_id).filter((id) => !mine.has(sid(id)) && !bl.has(sid(id)));
   const users = await col.users.find({ _id: { $in: ids } }).toArray();
   const byId = new Map(users.map((u) => [sid(u._id), u]));
-  res.json({ users: ids.map((id) => byId.get(sid(id))).filter(Boolean).map(publicUser) });
+  const hearted = new Set(received.filter((s) => s.super).map((s) => sid(s.from_id)));
+  const all = ids.map((id) => byId.get(sid(id))).filter(Boolean).map((u) => ({ ...publicUser(u), super: hearted.has(sid(u._id)) }));
+  all.sort((a, b) => b.super - a.super);
+  // Sans Premium : seuls les coups de cœur sont visibles ; les autres likes sont comptés mais cachés
+  if (!isPremium(req.user)) return res.json({ users: all.filter((u) => u.super), locked: true, count: all.length });
+  res.json({ users: all, locked: false, count: all.length });
 }));
 
 app.get("/api/favorites", auth, ready, h(async (req, res) => {
@@ -507,6 +558,7 @@ app.get("/api/health", h(async (_req, res) => {
   await db.command({ ping: 1 });
   res.json({ ok: true, db: "mongodb" });
 }));
+mountBilling(app, { auth, ready, h, err, clean, publicUrl: PUBLIC_URL, prod: PROD, privateUser });
 app.use("/api", (_req, res) => err(res, 404, "Route inconnue."));
 
 // En production, le serveur sert aussi le site compilé

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Icon, photoStyle, seen } from "../ui.jsx";
+import { Icon, Verified, photoStyle, seen } from "../ui.jsx";
 
 // Fiche détaillée d'un profil (depuis Matchs, Favoris, Likes…)
 export default function ProfileModal({ u, onClose, actions }) {
@@ -25,7 +25,7 @@ export default function ProfileModal({ u, onClose, actions }) {
           {!u.photos.length && <span className="bigi">{u.pseudo[0]}</span>}
         </div>
         <div className="pm-body">
-          <h2>{u.pseudo}, {u.age}</h2>
+          <h2>{u.pseudo}, {u.age} {u.verified && <Verified size={22} />}</h2>
           <p className="loc"><Icon n="pin" size={16} /> {[u.quartier, u.ville].filter(Boolean).join(" · ")} <span className={`status ${u.online ? "on" : ""}`}>{seen(u)}</span></p>
           <span className="chip fixed">{u.envie}</span>
           {u.bio && <p className="bio-full">{u.bio}</p>}
