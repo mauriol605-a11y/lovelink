@@ -108,7 +108,8 @@ export const guard = (perm, { allowLimited = false } = {}) => async (req, res, n
     const s = await col.admin_sessions.findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
     const user = s && (await col.admin_users.findOne({ _id: s.user_id, active: true }));
     if (!user) throw new HttpError(401, "Session expirée. Reconnectez-vous.");
-    if (s.need?.length && !allowLimited) throw new HttpError(403, "Terminez d'abord la sécurisation de votre compte.", { need: s.need });
+    s.need = (s.need || []).filter((x) => x !== "2fa"); // la double authentification n'est plus imposée
+    if (s.need.length && !allowLimited) throw new HttpError(403, "Terminez d'abord la sécurisation de votre compte.", { need: s.need });
     if (perm && !can(user.role, perm)) throw new HttpError(403, "Votre rôle ne permet pas cette action.");
     req.admin = user; req.adminSession = s; req.adminToken = token;
     next();
@@ -127,7 +128,8 @@ export function mountAuth(router, { h, secureCookies }) {
   router.post("/setup", h(async (req, res) => {
     if (tooMany("setup:" + req.ip, 10, HOUR)) throw new HttpError(429, "Trop de tentatives. Réessayez plus tard.");
     hit("setup:" + req.ip);
-    const first = (await col.admin_users.countDocuments()) === 0;
+    if (await col.admin_users.countDocuments()) throw new HttpError(403, "L'inscription est fermée. Demandez à un administrateur de créer votre compte (menu Équipe).");
+    const first = true;
     const b = req.body || {};
     const email = cleanText(b.email, 120).toLowerCase(), name = cleanText(b.name, 60);
     if (!adminEmails().length) throw new HttpError(503, "ADMIN_EMAILS n'est pas défini sur le serveur.");
@@ -161,7 +163,6 @@ export function mountAuth(router, { h, secureCookies }) {
     }
     const need = [];
     if (u.must_change_password) need.push("password");
-    if (!u.totp_enabled) need.push("2fa");
     await openSession(res, u, need, secure());
     await col.admin_users.updateOne({ _id: u._id }, { $set: { last_login: Date.now() } });
     await audit(u, "login", { need });
@@ -197,6 +198,12 @@ export function mountAuth(router, { h, secureCookies }) {
     const secret = newSecret();
     await col.admin_users.updateOne({ _id: req.admin._id }, { $set: { totp_pending: secret } });
     res.json({ secret, uri: otpauth(req.admin.email, secret) });
+  }));
+  router.post("/2fa/disable", guard(null), h(async (req, res) => {
+    if (!checkPassword(String(req.body?.password || ""), req.admin.pass_salt, req.admin.pass_hash)) throw new HttpError(400, "Mot de passe incorrect.");
+    await col.admin_users.updateOne({ _id: req.admin._id }, { $set: { totp_enabled: false }, $unset: { totp_secret: "", totp_pending: "", totp_last: "" } });
+    await audit(req.admin, "2fa.disable");
+    res.json({ ok: true });
   }));
   router.post("/2fa/enable", guard(null, { allowLimited: true }), h(async (req, res) => {
     const secret = req.admin.totp_pending;

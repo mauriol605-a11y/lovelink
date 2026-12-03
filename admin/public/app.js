@@ -24,8 +24,8 @@ function loginShell(inner) {
   $app.innerHTML = `<div class="login"><div class="login-card"><div class="brand"><img src="/logo.svg" alt=""><div><b>LoveLink</b><small>Espace administrateur</small></div></div>${inner}</div></div>`;
 }
 async function loginView() {
-  let setup = false, configured = true, firstEver = false;
-  try { const s = await api('GET', '/api/admin/setup-status'); setup = s.needed; firstEver = s.needed; configured = s.configured; } catch {}
+  let setup = false, configured = true;
+  try { const s = await api('GET', '/api/admin/setup-status'); setup = s.needed; configured = s.configured; } catch {}
   let needCode = false, remembered = ''; try { remembered = localStorage.getItem('ll-admin-email') || ''; } catch {}
   const draw = () => {
     loginShell(`<h1>${setup ? 'Première<br>configuration' : 'Bon<br>retour'}</h1><p class="sub">${setup ? 'Créez le compte administrateur principal. Seule l’adresse e-mail autorisée sur le serveur peut le faire.' : 'Connectez-vous pour gérer LoveLink.'}</p>
@@ -35,9 +35,7 @@ async function loginView() {
       <label class="field"><span>Adresse e-mail</span><input name="email" type="email" required autocomplete="username" value="${esc(remembered)}" ${needCode ? 'readonly' : 'autofocus'}></label>
       <label class="field"><span>${setup ? 'Mot de passe (10 caractères minimum, lettres et chiffres)' : 'Mot de passe'}</span><input name="password" type="password" required autocomplete="${setup ? 'new-password' : 'current-password'}"></label>
       ${needCode ? '<label class="field"><span>Code à 6 chiffres de votre application</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus></label>' : ''}
-      <button class="btn" type="submit" id="go">${setup ? 'Créer le compte' : 'Connexion'}</button></form>
-      ${needCode || firstEver ? '' : `<p class="small muted" style="text-align:center;margin-top:1rem">${setup ? 'Vous avez déjà un compte ?' : 'Première connexion ?'} <a href="#" id="sw">${setup ? 'Se connecter' : 'Créer mon compte'}</a></p>`}`);
-    document.getElementById('sw')?.addEventListener('click', e => { e.preventDefault(); setup = !setup; draw(); });
+      <button class="btn" type="submit" id="go">${setup ? 'Créer le compte' : 'Connexion'}</button></form>`);
     const f = document.getElementById('f');
     f.onsubmit = async e => {
       e.preventDefault(); const go = document.getElementById('go'); go.disabled = true; const data = Object.fromEntries(new FormData(f));
@@ -65,12 +63,7 @@ function securitySteps() {
     document.getElementById('f').onsubmit = async e => { e.preventDefault(); try { await api('POST', '/api/admin/password', Object.fromEntries(new FormData(e.target))); state.admin = (await api('GET', '/api/admin/me')).admin; render(); } catch (er) { flash(document.getElementById('m'), er.message); } };
     return;
   }
-  loginShell('<h1>Double authentification</h1><p class="sub">Obligatoire pour protéger les données des membres.</p><div id="s2"><span class="muted">Préparation…</span></div>');
-  api('POST', '/api/admin/2fa/start').then(r => {
-    document.getElementById('s2').innerHTML = `<ol class="steps"><li>Installez une application d’authentification (Google Authenticator, Authy, Microsoft Authenticator…).</li><li>Ajoutez un compte et saisissez cette clé :</li></ol><div class="secret">${esc(r.secret.match(/.{1,4}/g).join(' '))}</div>
-      <p class="small muted" style="margin:.5rem 0 1rem">Type : basé sur l’heure · 6 chiffres · 30 secondes.</p><form id="f"><div id="m"></div><label class="field"><span>Code affiché par l’application</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code"></label><button class="btn" type="submit">Activer et continuer</button></form>`;
-    document.getElementById('f').onsubmit = async e => { e.preventDefault(); try { await api('POST', '/api/admin/2fa/enable', Object.fromEntries(new FormData(e.target))); state.admin = (await api('GET', '/api/admin/me')).admin; render(); } catch (er) { flash(document.getElementById('m'), er.message); } };
-  }).catch(er => { document.getElementById('s2').innerHTML = `<div class="msg err">${esc(er.message)}</div>`; });
+  state.admin.need = []; render(); // plus d'autre étape imposée
 }
 
 /* ----- coque de l'application : onglets en haut (ordinateur) et barre d'icônes en bas (mobile) ----- */
