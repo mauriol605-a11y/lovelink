@@ -489,37 +489,46 @@ button.chip:hover{border-color:var(--plum)}
   .onb-img{flex:none;height:200px}
 }
 
-/* ───── Connexion / inscription : scène photo + panneau (modèle Monpermis) ───── */
-.astage{min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.08fr 1fr;background:var(--plum3)}
-.astage-hero{position:relative;overflow:hidden;display:flex;align-items:flex-end;color:#fff}
-.astage-media{position:absolute;inset:-4%;background-size:cover;animation:kenburns 22s ease-in-out infinite alternate}
-@keyframes kenburns{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.1) translate3d(-1.5%,-1%,0)}}
-.astage-veil{position:absolute;inset:0;background:linear-gradient(180deg,rgba(35,12,40,.35) 0%,rgba(35,12,40,.1) 35%,rgba(35,12,40,.88) 100%),radial-gradient(90% 60% at 20% 100%,rgba(200,150,58,.35),transparent 60%)}
-.astage-copy{position:relative;display:flex;flex-direction:column;gap:12px;padding:clamp(28px,5vw,64px);max-width:560px}
-.astage-badge{width:60px;height:60px;border-radius:20px;display:grid;place-items:center;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(8px)}
-.astage-brand{font-family:var(--serif);font-weight:700;font-size:clamp(2.4rem,4.4vw,3.6rem);line-height:1}
-.astage-brand i{font-style:italic;font-weight:500;color:var(--gold2)}
-.astage-tag{font-size:clamp(1rem,1.4vw,1.2rem);opacity:.9;max-width:26ch}
-.astage-st{animation:rise .8s calc(var(--s) * 140ms + 150ms) both}
-.astage-panel{position:relative;display:flex;align-items:center;justify-content:center;padding:clamp(20px,4vw,56px);background:var(--cream)}
-.astage-panel::before{content:"";position:absolute;inset:0;background:url(/patterns/wax.svg);opacity:.05;pointer-events:none}
-.astage-inner{position:relative;width:min(430px,100%);animation:rise .6s .1s both}
-.astage-kicker{font-size:.74rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.astage-title{font-size:clamp(1.8rem,3.2vw,2.4rem);line-height:1.12;margin:6px 0 8px;color:var(--plum)}
-.astage-lead{color:var(--muted);margin-bottom:20px;font-size:.98rem}
-.g-wrap{display:flex;justify-content:center;min-height:44px;margin-bottom:2px}.g-btn{display:flex;justify-content:center;max-width:100%}
-.or-div{display:flex;align-items:center;gap:12px;margin:18px 0 16px;color:var(--faint);font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.or-div::before,.or-div::after{content:"";flex:1;height:1px;background:var(--line)}
-.otp{width:100%;text-align:center;font-size:2rem;font-weight:800;letter-spacing:.5em;padding:16px 10px 16px 20px;border:1.5px solid var(--line);border-radius:16px;background:#fff;color:var(--plum);outline:0;font-family:ui-monospace,"SF Mono",Menlo,monospace}
-.otp:focus{border-color:var(--plum);box-shadow:0 0 0 4px rgba(75,30,94,.1)}
-.otp::placeholder{color:var(--line);letter-spacing:.35em}
-.textlink{background:none;border:0;color:var(--plum);font-weight:700;text-decoration:underline;padding:4px;cursor:pointer;font-size:inherit}.textlink:disabled{color:var(--faint);text-decoration:none;cursor:default}
-@media(max-width:899px){
-  .astage{grid-template-columns:1fr;grid-template-rows:auto 1fr}
-  .astage-hero{min-height:150px;align-items:center}
-  .astage-copy{flex-direction:row;align-items:center;gap:12px;padding:20px 22px;max-width:none}
-  .astage-badge{width:44px;height:44px;border-radius:14px}.astage-badge svg{width:28px;height:28px}
-  .astage-brand{font-size:1.7rem}.astage-tag{display:none}
-  .astage-panel{margin-top:-22px;border-radius:26px 26px 0 0;align-items:flex-start;padding:26px 22px 40px;position:relative;z-index:1}
-}
-@media(prefers-reduced-motion:reduce){.astage-media,.astage-st,.astage-inner{animation:none}}
+/* ═════════ Connexion / inscription : même design que la page de connexion de monpermis.bj ═════════
+   Une seule colonne centrée (logo, titre, champs en pilule, gros bouton vert). La photo occupe toute la page en arrière-plan. */
+.al-root{min-height:100vh;min-height:100dvh;position:relative;display:flex;flex-direction:column;font-family:'Inter',system-ui,sans-serif;color:#fff;background:#230C28}
+.al-bg{position:fixed;inset:0;background-size:cover;background-position:center 55%;background-repeat:no-repeat;transform:scale(1.04);animation:al-ken 22s ease-in-out infinite alternate}
+@keyframes al-ken{from{transform:scale(1.04)}to{transform:scale(1.12) translate3d(-1%,-1%,0)}}
+.al-veil{position:fixed;inset:0;background:linear-gradient(180deg,rgba(20,8,28,.5) 0%,rgba(20,8,28,.6) 50%,rgba(20,8,28,.82) 100%)}
+.al-close{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));left:14px;z-index:5;width:40px;height:40px;border-radius:20px;display:flex;align-items:center;justify-content:center;color:#fff;background:rgba(255,255,255,.14);backdrop-filter:blur(6px)}
+.al-scroll{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;padding:32px 24px calc(32px + env(safe-area-inset-bottom,0px))}
+.al-column{width:100%;max-width:420px;margin:0 auto;display:flex;flex-direction:column;gap:14px;animation:al-in 520ms cubic-bezier(.22,1,.36,1) both}
+@keyframes al-in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.al-logo{align-self:center;display:flex;align-items:center;gap:10px;margin-bottom:14px;color:#fff;text-decoration:none;font-family:'Poppins',sans-serif;font-weight:800;font-size:2.1rem;letter-spacing:-.02em;line-height:1;filter:drop-shadow(0 2px 14px rgba(0,0,0,.35))}
+.al-logo i{font-style:italic;font-weight:600;color:#E2B04F}
+.al-title{text-align:center;font-family:'Poppins',sans-serif;font-weight:700;font-size:26px;line-height:34px;margin:0 0 6px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.3)}
+.al-subtitle{text-align:center;font-size:15px;line-height:22px;color:rgba(255,255,255,.88);margin:-10px 0 8px}
+.al-form{display:flex;flex-direction:column;gap:14px}
+.al-banner{font-size:14px;font-weight:500;text-align:center;border-radius:16px;padding:10px 16px;background:rgba(255,255,255,.94);margin:0}
+.al-banner.err{color:#E85D3B}.al-banner.ok{color:#00873f}
+.al-google{display:flex;justify-content:center;min-height:54px}.al-google>div{max-width:100%}
+.al-or{display:flex;align-items:center;gap:12px;font-size:13px;color:rgba(255,255,255,.85)}
+.al-or::before,.al-or::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.35)}
+.al-group{display:flex;flex-direction:column;gap:6px}
+.al-pill{display:flex;align-items:center;gap:12px;height:56px;padding:0 18px;border-radius:999px;background:#ECEFF3;border:2px solid transparent;box-shadow:0 3px 8px rgba(10,31,51,.08);transition:background .15s,border-color .15s}
+.al-pill svg{flex:none;color:#7A8590}
+.al-pill:focus-within{background:#fff;border-color:#00B050}.al-pill:focus-within>svg,.al-pill:focus-within .al-eye{color:#00B050}
+.al-pill.err{background:#fff;border-color:#E85D3B}.al-pill.err>svg{color:#E85D3B}
+.al-pill input{flex:1;min-width:0;height:100%;padding:0;border:0;background:transparent;outline:0;font:400 16px 'Inter',sans-serif;color:#001030}
+.al-pill input::placeholder{color:#7A8590}
+.al-eye{flex:none;display:flex;padding:4px;margin-right:-4px;border:0;background:none;color:#7A8590;cursor:pointer}
+.al-err{margin:0 0 0 18px;font:500 12px 'Inter',sans-serif;color:#ffb3a1}
+.al-forgot{text-align:right;margin:-4px 6px 0 0;font-size:15px}
+.al-forgot a,.al-foot a,.al-foot .al-link{color:#fff;font-weight:600;text-decoration:underline;background:none;border:0;padding:0;font:inherit;font-weight:600;cursor:pointer}
+.al-btn{height:56px;border:0;border-radius:999px;background:linear-gradient(135deg,#00D566,#00A344);color:#fff;font:700 16px 'Poppins',sans-serif;cursor:pointer;box-shadow:0 8px 14px rgba(0,176,80,.28);transition:transform .15s,opacity .15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.al-btn:hover:not(:disabled){transform:translateY(-1px)}.al-btn:active:not(:disabled){transform:scale(.97)}.al-btn:disabled{opacity:.7;cursor:default}
+.al-foot{text-align:center;margin:4px 0 0;font-size:15px;line-height:22px;color:#fff}
+.al-check{display:flex;align-items:center;gap:10px;margin-left:6px;cursor:pointer;font-size:14px;line-height:20px;color:rgba(255,255,255,.9)}
+.al-check input{appearance:none;flex:none;width:22px;height:22px;margin:0;border-radius:6px;border:1.5px solid #B8C0C8;background:#fff;display:grid;place-items:center;cursor:pointer}
+.al-check input:checked{background:#00B050;border-color:#00B050}.al-check input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.al-check a{color:#fff;font-weight:600;text-decoration:underline}
+.al-legal{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px 0 6px;border-top:1px solid rgba(255,255,255,.3)}
+.al-legal a{font-size:12px;font-weight:500;color:rgba(255,255,255,.85);text-decoration:underline}.al-legal span{font-size:12px;color:rgba(255,255,255,.7)}
+.al-otp{width:100%;height:64px;text-align:center;font:800 30px ui-monospace,Menlo,monospace;letter-spacing:.5em;padding:0 0 0 .5em;border:2px solid transparent;border-radius:999px;background:#ECEFF3;color:#001030;outline:0;box-shadow:0 3px 8px rgba(10,31,51,.08)}
+.al-otp:focus{background:#fff;border-color:#00B050}.al-otp::placeholder{color:#b6bdc6;letter-spacing:.35em}
+@media(prefers-reduced-motion:reduce){.al-bg,.al-column{animation:none}}

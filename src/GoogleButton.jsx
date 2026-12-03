@@ -56,5 +56,5 @@ export default function GoogleButton({ text = "continue_with", getExtra, onSucce
   }, [ready, text]);
 
   if (!cfg?.enabled) return null;
-  return (<><div className="g-wrap"><div ref={box} className="g-btn" />{!ready && <span className="muted small">Chargement de Google…</span>}</div><div className="or-div"><span>ou avec ton e-mail</span></div></>);
+  return (<><div className="al-google"><div ref={box} />{!ready && <span className="al-subtitle" style={{margin:0}}>Chargement de Google…</span>}</div><div className="al-or"><span>ou</span></div></>);
 }

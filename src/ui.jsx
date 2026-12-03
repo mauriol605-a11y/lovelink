@@ -21,31 +21,47 @@ export const Logo = ({ size = 34, light = false }) => (
   <span className={`logo ${light ? "light" : ""}`}><LogoMark size={size} light={light} /><b>Love<i>Link</i></b></span>
 );
 
-// Scène de connexion / inscription (modèle Monpermis) : photo plein cadre avec la marque, et panneau de formulaire
-export function AuthStage({ img, pos = "50% 40%", tagline = "Des rencontres sincères, au Bénin.", kicker, title, lead, children }) {
+// Pages de connexion / inscription : même design que la page de connexion de monpermis.bj
+// (une seule colonne centrée : logo, titre, champs en pilule, gros bouton vert), la photo en arrière-plan sur toute la page.
+export function AuthStage({ img = "/photos/love-beach-p.jpg", title, lead, closeTo = "/presentation", children }) {
   return (
-    <main className="astage">
-      <aside className="astage-hero">
-        <div className="astage-media" style={{ backgroundImage: `url(${img})`, backgroundPosition: pos }} aria-hidden="true" />
-        <div className="astage-veil" aria-hidden="true" />
-        <Link to="/" className="astage-copy" aria-label="Accueil LoveLink">
-          <span className="astage-badge astage-st" style={{ "--s": 0 }}><LogoMark size={40} light /></span>
-          <span className="astage-brand astage-st" style={{ "--s": 1 }}>Love<i>Link</i></span>
-          <span className="astage-tag astage-st" style={{ "--s": 2 }}>{tagline}</span>
-        </Link>
-      </aside>
-      <section className="astage-panel">
-        <div className="astage-inner">
-          {kicker && <p className="astage-kicker">{kicker}</p>}
-          <h1 className="astage-title">{title}</h1>
-          {lead && <p className="astage-lead">{lead}</p>}
+    <div className="al-root">
+      <div className="al-bg" style={{ backgroundImage: `url(${img})` }} aria-hidden="true" />
+      <div className="al-veil" aria-hidden="true" />
+      <Link to={closeTo} className="al-close" aria-label="Fermer"><Icon n="x" size={22} /></Link>
+      <main className="al-scroll">
+        <div className="al-column">
+          <Link to="/" className="al-logo" aria-label="LoveLink"><LogoMark size={46} light /><span>Love<i>Link</i></span></Link>
+          <h1 className="al-title">{title}</h1>
+          {lead && <p className="al-subtitle">{lead}</p>}
           {children}
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }
-export const OrDivider = ({ children = "ou avec ton e-mail" }) => <div className="or-div"><span>{children}</span></div>;
+// Champ en pilule : icône à gauche, texte d'aide seul, œil pour les mots de passe, anneau vert quand on écrit
+export function PillInput({ icon, label, error, type = "text", ...props }) {
+  const [show, setShow] = useState(false);
+  const isPw = type === "password";
+  return (
+    <div className="al-group">
+      <div className={`al-pill ${error ? "err" : ""}`}>
+        {icon && <Icon n={icon} size={20} />}
+        <input aria-label={label} type={isPw && show ? "text" : type} placeholder={props.placeholder ?? label} {...props} />
+        {isPw && <button type="button" className="al-eye" onClick={() => setShow(!show)} aria-label={show ? "Masquer le mot de passe" : "Afficher le mot de passe"}><Icon n={show ? "eye" : "eyeoff"} size={20} /></button>}
+      </div>
+      {error && <p className="al-err" role="alert">{error}</p>}
+    </div>
+  );
+}
+export const LegalFooter = () => (
+  <nav className="al-legal" aria-label="Informations légales">
+    <Link to="/conditions">Conditions d'utilisation</Link><span aria-hidden="true">·</span>
+    <Link to="/confidentialite">Confidentialité</Link><span aria-hidden="true">·</span>
+    <Link to="/credits">Crédits</Link>
+  </nav>
+);
 
 // Page en deux volets (ordinateur) : photo à gauche, formulaire à droite. Sur mobile : bandeau photo puis formulaire.
 export function Split({ img, pos = "50% 30%", quote, cite, wide = false, children }) {
