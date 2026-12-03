@@ -23,12 +23,14 @@ export const Logo = ({ size = 34, light = false }) => (
 
 // Pages de connexion / inscription : même design que la page de connexion de monpermis.bj
 // (une seule colonne centrée : logo, titre, champs en pilule, gros bouton vert), la photo en arrière-plan sur toute la page.
-export function AuthStage({ img = "/photos/love-beach-p.jpg", title, lead, closeTo = "/presentation", children }) {
+export function AuthStage({ img = "/photos/love-beach-p.jpg", title, lead, closeTo = "/presentation", onClose, children }) {
   return (
     <div className="al-root">
       <div className="al-bg" style={{ backgroundImage: `url(${img})` }} aria-hidden="true" />
       <div className="al-veil" aria-hidden="true" />
-      <Link to={closeTo} className="al-close" aria-label="Fermer"><Icon n="x" size={22} /></Link>
+      {onClose
+        ? <button type="button" className="al-close" onClick={onClose} aria-label="Retour"><Icon n="back" size={22} /></button>
+        : <Link to={closeTo} className="al-close" aria-label="Fermer"><Icon n="x" size={22} /></Link>}
       <main className="al-scroll">
         <div className="al-column">
           <Link to="/" className="al-logo" aria-label="LoveLink"><LogoMark size={46} light /><span>Love<i>Link</i></span></Link>

@@ -2,12 +2,20 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, resizeImage, VILLES, ENVIES, INTERESTS } from "../api.js";
 import { useAuth } from "../context.jsx";
-import { Btn, Field, Icon, Split, useDraft } from "../ui.jsx";
+import { AuthStage, Icon, useDraft } from "../ui.jsx";
 import Select, { CHERCHE_OPTS, GENRE_OPTS } from "../Select.jsx";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const eighteenYearsAgo = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
 const ageOf = (s) => { const d = new Date(s); if (Number.isNaN(d.getTime())) return null; const n = new Date(); let a = n.getFullYear() - d.getFullYear(); if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--; return a; };
+
+// Champ en pilule contenant n'importe quel contrôle (liste déroulante, date…), même style que les pages de connexion
+const Pill = ({ icon, error, children }) => (
+  <div className="al-group">
+    <div className={`al-pill ${error ? "err" : ""}`}>{icon && <Icon n={icon} size={20} />}{children}</div>
+    {error && <p className="al-err" role="alert">{error}</p>}
+  </div>
+);
 
 export default function CompleteProfile() {
   const { user, setUser, say, logout } = useAuth();
@@ -64,70 +72,47 @@ export default function CompleteProfile() {
 
   const photo = user.photos[0];
   return (
-    <Split img="/photos/love-roses-p.jpg" pos="50% 40%" quote="« Les plus belles histoires commencent par un détail. »" cite="Complétez votre profil" wide>
-      <div className="cp">
-        <header className="cp-head">
-          <button className="iconbtn" onClick={logout} aria-label="Quitter"><Icon n="back" size={22} /></button>
-          <h1>Complétez votre profil</h1>
-          <span className="iconbtn ghost" />
-        </header>
-        <p className="sub left">Quelques détails pour mieux vous connecter, {user.pseudo}.</p>
+    <AuthStage img="/photos/love-roses-p.jpg" onClose={logout} title="Complète ton profil" lead={`Quelques détails pour mieux te connecter, ${user.pseudo}.`}>
+      <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={addPhoto} />
+      <div className="al-photo">
+        {photo ? (
+          <div className="al-ph has" style={{ backgroundImage: `url(${photo.url})` }}>
+            <button type="button" onClick={() => removePhoto(photo.id)} aria-label="Supprimer la photo"><Icon n="x" size={14} /></button>
+          </div>
+        ) : (
+          <button type="button" className="al-ph" onClick={() => file.current.click()} disabled={upBusy}>
+            {upBusy ? <span className="spin" /> : <><Icon n="camera" size={30} /><span>Ajouter une photo</span></>}
+          </button>
+        )}
+        {photo && <button type="button" className="al-link" onClick={() => file.current.click()}>Ajouter une autre photo</button>}
+        {user.photos.length > 1 && <p className="al-subtitle" style={{ margin: 0, fontSize: 13 }}>{user.photos.length} photos ajoutées</p>}
+      </div>
 
-        <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={addPhoto} />
-        <div className="photo-pick">
-          {photo ? (
-            <div className="pp has" style={{ backgroundImage: `url(${photo.url})` }}>
-              <button type="button" onClick={() => removePhoto(photo.id)} aria-label="Supprimer la photo"><Icon n="x" size={14} /></button>
-            </div>
-          ) : (
-            <button type="button" className="pp" onClick={() => file.current.click()} disabled={upBusy}>
-              {upBusy ? <span className="spin" /> : <><Icon n="camera" size={30} /><span>Ajouter une photo</span></>}
-            </button>
-          )}
-          {photo && <button type="button" className="textbtn" onClick={() => file.current.click()}>Ajouter une autre photo</button>}
-          {user.photos.length > 1 && <p className="muted small">{user.photos.length} photos ajoutées</p>}
+      <form className="al-form" onSubmit={submit} noValidate>
+        <Pill icon="calendar" error={show("birth_date")}>
+          <input type="date" aria-label="Date de naissance" max={eighteenYearsAgo()} min="1930-01-01" value={f.birth_date} onChange={set("birth_date")} onBlur={blur("birth_date")} />
+        </Pill>
+        <Pill icon="user" error={show("genre")}><Select value={f.genre} onChange={set("genre")} onBlur={blur("genre")} options={GENRE_OPTS} placeholder="Je suis…" label="Genre" /></Pill>
+        <Pill icon="heart" error={show("cherche")}><Select value={f.cherche} onChange={set("cherche")} onBlur={blur("cherche")} options={CHERCHE_OPTS} placeholder="Je souhaite rencontrer…" label="Je souhaite rencontrer" /></Pill>
+        <Pill icon="pin" error={show("ville")}><Select value={f.ville} onChange={set("ville")} onBlur={blur("ville")} options={VILLES} placeholder="Ma ville" label="Ville" /></Pill>
+        <Pill icon="home"><input maxLength={40} value={f.quartier} onChange={set("quartier")} placeholder="Quartier (facultatif)" aria-label="Quartier" /></Pill>
+        <Pill icon="star" error={show("envie")}><Select value={f.envie} onChange={set("envie")} onBlur={blur("envie")} options={ENVIES} placeholder="Je cherche…" label="Je cherche" /></Pill>
+        <textarea className="al-area" rows={3} maxLength={300} value={f.bio} onChange={set("bio")} placeholder="À propos de toi (facultatif)" aria-label="À propos de toi" />
+
+        <p className="al-label">Centres d'intérêt <small>({f.interests.length}/8)</small></p>
+        <div className="al-chips">
+          {[...new Set([...INTERESTS, ...f.interests])].map((t) => (
+            <button type="button" key={t} className={`al-chip ${f.interests.includes(t) ? "on" : ""}`} onClick={() => toggle(t)}>{t}</button>
+          ))}
+        </div>
+        <div className="al-pill">
+          <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCustom())} maxLength={24} placeholder="Ajouter un centre d'intérêt" aria-label="Ajouter un centre d'intérêt" />
+          <button type="button" className="al-plus" onClick={addCustom} aria-label="Ajouter"><Icon n="plus" size={18} /></button>
         </div>
 
-        <form onSubmit={submit} noValidate>
-          <Field icon="calendar" label="Date de naissance" error={show("birth_date")}>
-            <input type="date" max={eighteenYearsAgo()} min="1930-01-01" value={f.birth_date} onChange={set("birth_date")} onBlur={blur("birth_date")} />
-          </Field>
-          <div className="two">
-            <Field label="Genre" error={show("genre")}>
-              <Select value={f.genre} onChange={set("genre")} onBlur={blur("genre")} options={GENRE_OPTS} />
-            </Field>
-            <Field label="Je souhaite rencontrer" error={show("cherche")}>
-              <Select value={f.cherche} onChange={set("cherche")} onBlur={blur("cherche")} options={CHERCHE_OPTS} />
-            </Field>
-          </div>
-          <div className="two">
-            <Field icon="pin" label="Localisation" error={show("ville")}>
-              <Select value={f.ville} onChange={set("ville")} onBlur={blur("ville")} options={VILLES} placeholder="Ville" />
-            </Field>
-            <Field label="Quartier"><input maxLength={40} value={f.quartier} onChange={set("quartier")} placeholder="Facultatif" /></Field>
-          </div>
-          <Field label="Je cherche" error={show("envie")}>
-            <Select value={f.envie} onChange={set("envie")} onBlur={blur("envie")} options={ENVIES} />
-          </Field>
-          <Field label="À propos de vous">
-            <textarea rows={3} maxLength={300} value={f.bio} onChange={set("bio")} placeholder="Parlez-nous de vous…" />
-          </Field>
-
-          <span className="flabel">Centres d'intérêt <small>({f.interests.length}/8)</small></span>
-          <div className="chips">
-            {[...new Set([...INTERESTS, ...f.interests])].map((t) => (
-              <button type="button" key={t} className={`chip ${f.interests.includes(t) ? "on" : ""}`} onClick={() => toggle(t)}>{t}</button>
-            ))}
-          </div>
-          <div className="addrow">
-            <input value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), addCustom())} maxLength={24} placeholder="Ajouter un centre d'intérêt" />
-            <button type="button" className="roundplus" onClick={addCustom} aria-label="Ajouter"><Icon n="plus" size={18} /></button>
-          </div>
-
-          {error && <p className="banner err" role="alert">{error}</p>}
-          <Btn loading={busy} className="full">Continuer <Icon n="chev" size={18} /></Btn>
-        </form>
-      </div>
-    </Split>
+        {error && <p className="al-banner err" role="alert">{error}</p>}
+        <button type="submit" className="al-btn" disabled={busy}>{busy ? "Un instant…" : "Continuer"}</button>
+      </form>
+    </AuthStage>
   );
 }

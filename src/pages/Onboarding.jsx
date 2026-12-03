@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Icon, Logo } from "../ui.jsx";
+import { Logo } from "../ui.jsx";
 
 const SLIDES = [
   { img: "/photos/love-beach-p.jpg", pos: "50% 68%", kicker: "Compatibilité", title: "Découvrez des profils compatibles", text: "Explorez des personnes qui partagent vos centres d'intérêt, près de chez vous." },
@@ -8,6 +8,7 @@ const SLIDES = [
   { img: "/photos/love-kiss.jpg", pos: "38% 40%", kicker: "Connexion", title: "Trouvez votre âme sœur", text: "Créez des liens sincères et vivez une belle histoire." },
 ];
 
+// Présentation en 3 écrans : la photo occupe toute la page (même principe que les pages de connexion)
 export default function Onboarding() {
   const nav = useNavigate();
   const [i, setI] = useState(0);
@@ -23,25 +24,22 @@ export default function Onboarding() {
   });
 
   return (
-    <main className="onb">
-      <div className="onb-img">
-        {SLIDES.map((x, k) => <div key={x.img} className={`onb-ph ${k === i ? "on" : ""}`} style={{ backgroundImage: `url(${x.img})`, backgroundPosition: x.pos }} />)}
-        <div className="onb-shade" />
+    <main className="ob">
+      {SLIDES.map((x, k) => <div key={x.img} className={`ob-bg ${k === i ? "on" : ""}`} style={{ backgroundImage: `url(${x.img})`, backgroundPosition: x.pos }} aria-hidden="true" />)}
+      <div className="ob-veil" aria-hidden="true" />
+      <header className="ob-top"><Logo light size={30} /><button className="ob-skip" onClick={() => nav("/connexion")}>Passer</button></header>
+      <div className="ob-copy" key={i}>
+        <p className="ob-kicker">{s.kicker} · {i + 1}/{SLIDES.length}</p>
+        <h1>{s.title}</h1>
+        <p>{s.text}</p>
       </div>
-
-      <div className="onb-panel">
-        <header className="onb-top"><Logo size={30} /><button className="skip" onClick={() => nav("/connexion")}>Passer</button></header>
-        <div className="onb-copy" key={i}>
-          <p className="kicker">{s.kicker} · {i + 1}/{SLIDES.length}</p>
-          <h1>{s.title}</h1>
-          <p>{s.text}</p>
+      <footer className="ob-foot">
+        <div className="ob-dots">{SLIDES.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
+        <div className="ob-actions">
+          {i > 0 && <button className="ob-back" onClick={prev}>Précédent</button>}
+          <button className="al-btn ob-next" onClick={next}>{last ? "Commencer" : "Suivant"}</button>
         </div>
-        <footer className="onb-foot">
-          {i > 0 ? <button className="textbtn" onClick={prev}><Icon n="back" size={16} /> Précédent</button> : <span />}
-          <div className="dots">{SLIDES.map((_, k) => <i key={k} className={k === i ? "on" : ""} />)}</div>
-          <button className="btn small" onClick={next}>{last ? "Commencer" : "Suivant"} <Icon n="chev" size={16} /></button>
-        </footer>
-      </div>
+      </footer>
     </main>
   );
 }
