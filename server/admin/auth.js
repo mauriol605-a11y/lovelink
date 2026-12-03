@@ -127,20 +127,22 @@ export function mountAuth(router, { h, secureCookies }) {
   router.post("/setup", h(async (req, res) => {
     if (tooMany("setup:" + req.ip, 10, HOUR)) throw new HttpError(429, "Trop de tentatives. Réessayez plus tard.");
     hit("setup:" + req.ip);
-    if (await col.admin_users.countDocuments()) throw new HttpError(403, "La configuration initiale est déjà faite.");
+    const first = (await col.admin_users.countDocuments()) === 0;
     const b = req.body || {};
     const email = cleanText(b.email, 120).toLowerCase(), name = cleanText(b.name, 60);
     if (!adminEmails().length) throw new HttpError(503, "ADMIN_EMAILS n'est pas défini sur le serveur.");
     if (!EMAIL.test(email) || name.length < 2) throw new HttpError(400, "Indiquez votre nom et votre adresse e-mail.");
-    if (!isPrimary(email)) throw new HttpError(403, "Cette adresse n'est pas autorisée à créer le compte principal.");
+    // Seules les adresses listées dans ADMIN_EMAILS peuvent créer leur compte elles-mêmes (la première crée le compte principal)
+    if (!isPrimary(email)) throw new HttpError(403, first ? "Cette adresse n'est pas autorisée à créer le compte principal." : "Cette adresse n'est pas autorisée. Demandez à un administrateur de créer votre compte (menu Équipe).");
     if (!strongEnough(b.password)) throw new HttpError(400, PW_MSG);
-    const lock = await col.counters.updateOne({ _id: "admin-setup" }, { $setOnInsert: { at: Date.now() } }, { upsert: true });
+    if (!first && (await col.admin_users.findOne({ email }))) throw new HttpError(409, "Un compte existe déjà avec cette adresse. Connectez-vous.");
+    const lock = first ? await col.counters.updateOne({ _id: "admin-setup" }, { $setOnInsert: { at: Date.now() } }, { upsert: true }) : { upsertedCount: 1 };
     if (!lock.upsertedCount) throw new HttpError(409, "Configuration déjà en cours.");
     try {
       const { salt, hash } = hashPassword(String(b.password));
       const r = await col.admin_users.insertOne({ email, name, role: "admin", pass_salt: salt, pass_hash: hash, active: true, totp_enabled: false, created_at: Date.now() });
-      await audit({ _id: r.insertedId, name, email }, "setup.admin.create", { email });
-    } catch (e) { await col.counters.deleteOne({ _id: "admin-setup" }); throw e; }
+      await audit({ _id: r.insertedId, name, email }, first ? "setup.admin.create" : "setup.admin.join", { email });
+    } catch (e) { if (first) await col.counters.deleteOne({ _id: "admin-setup" }); if (e.code === 11000) throw new HttpError(409, "Un compte existe déjà avec cette adresse. Connectez-vous."); throw e; }
     res.status(201).json({ ok: true });
   }));
 
