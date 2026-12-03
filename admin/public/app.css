@@ -19,7 +19,7 @@ a{color:var(--plum)}
 /* ---------- cadre ---------- */
 .app-shell{min-height:100vh;display:block}
 .main{background:var(--paper);min-height:100vh;min-width:0}
-.sidebar{position:fixed;inset:0 auto 0 0;z-index:80;width:min(18.5rem,calc(100% - 3rem));display:flex;flex-direction:column;padding:1.25rem 1rem 1rem;background:linear-gradient(180deg,#4B1E5E,#2a0f36);color:#F3EAF6;transform:translateX(-102%);transition:transform .22s ease;overflow:hidden}
+.sidebar{position:fixed;inset:0 auto 0 0;z-index:80;width:min(18.5rem,calc(100% - 3rem));display:flex;flex-direction:column;padding:1.25rem 1rem 1rem;background:linear-gradient(180deg,rgb(75 30 94/.86) 0%,rgb(55 19 63/.62) 42%,rgb(35 12 40/.9) 100%),url("/sidebar-bg.jpg") 50% center/cover no-repeat,#2a0f36;color:#F3EAF6;transform:translateX(-102%);transition:transform .22s ease;overflow:hidden}
 .nav-open .sidebar{transform:none}
 .backdrop{position:fixed;inset:0;z-index:70;background:rgba(20,5,25,.55);border:0;display:none}
 .nav-open .backdrop{display:block}

@@ -27,7 +27,14 @@ async function init() {
 
 /* ----- écrans de connexion ----- */
 function loginShell(inner) {
-  $app.innerHTML = `<div class="login"><div class="login-card"><div class="brand"><img src="/logo.svg" alt=""><div><b>LoveLink</b><small>Espace administrateur</small></div></div>${inner}</div></div>`;
+  $app.innerHTML = `<div class="lg4">
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs><clipPath id="lg4wave" clipPathUnits="objectBoundingBox"><path d="M0 0H0.6C0.57 0.1 0.5 0.22 0.5 0.34C0.5 0.46 0.585 0.51 0.58 0.6C0.572 0.69 0.49 0.76 0.5 0.86C0.505 0.93 0.54 0.98 0.56 1H0Z"/></clipPath></defs></svg>
+    <div class="lg4-photo" aria-hidden="true"></div>
+    <h2 class="lg4-slogan">Chaque rencontre compte,<br>chaque cœur aussi</h2>
+    <header class="lg4-top"><span class="lg4-logo"><img src="/logo.svg" alt=""></span><span class="lg4-brand">LOVELINK</span></header>
+    <main class="lg4-main">${inner}<p class="lg4-copy">© ${new Date().getFullYear()} LoveLink · Espace administrateur</p></main>
+    <svg class="lg4-deco" viewBox="0 0 300 300" aria-hidden="true"><circle cx="185" cy="185" r="150" fill="none" stroke="#E2B04F" stroke-width="1.2"/><circle cx="198" cy="198" r="150" fill="none" stroke="#7A3F95" stroke-width="1.2"/><circle cx="212" cy="215" r="150" fill="#4B1E5E"/><circle cx="262" cy="262" r="78" fill="#E2B04F" opacity=".92"/></svg>
+  </div>`;
 }
 async function loginView() {
   let setup = false, configured = true;
@@ -41,14 +48,17 @@ async function loginView() {
       <label class="field"><span>Adresse e-mail</span><input name="email" type="email" required autocomplete="username" value="${esc(remembered)}" ${needCode ? 'readonly' : 'autofocus'}></label>
       <label class="field"><span>${setup ? 'Mot de passe (10 caractères minimum, lettres et chiffres)' : 'Mot de passe'}</span><input name="password" type="password" required autocomplete="${setup ? 'new-password' : 'current-password'}"></label>
       ${needCode ? '<label class="field"><span>Code à 6 chiffres de votre application</span><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" autofocus></label>' : ''}
+      <div class="lg4-meta"><label class="lg4-remember"><input type="checkbox" id="rem" checked><span>Se souvenir de moi</span></label>${setup ? '' : '<button type="button" class="lg4-forgot" id="forgot">Mot de passe oublié ?</button>'}</div>
+      <p class="lg4-help" id="help" hidden>Contactez un autre administrateur : il peut vous attribuer un nouveau mot de passe provisoire.</p>
       <button class="btn" type="submit" id="go">${setup ? 'Créer le compte' : 'Connexion'}</button></form>`);
+    document.getElementById('forgot')?.addEventListener('click', () => { const h = document.getElementById('help'); h.hidden = !h.hidden; });
     const f = document.getElementById('f');
     f.onsubmit = async e => {
       e.preventDefault(); const go = document.getElementById('go'); go.disabled = true; const data = Object.fromEntries(new FormData(f));
       try {
         if (setup) { await api('POST', '/api/admin/setup', data); setup = false; }
         const r = await api('POST', '/api/admin/login', data);
-        try { localStorage.setItem('ll-admin-email', data.email.trim().toLowerCase()); } catch {}
+        try { if (document.getElementById('rem')?.checked) localStorage.setItem('ll-admin-email', data.email.trim().toLowerCase()); else localStorage.removeItem('ll-admin-email'); } catch {}
         state.admin = r.admin; state.tab = 'dashboard'; render();
       } catch (er) {
         go.disabled = false;

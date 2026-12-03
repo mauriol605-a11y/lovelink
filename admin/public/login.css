@@ -1,0 +1,165 @@
+/* Page de connexion — photo à bord ondulé à gauche, formulaire sobre à droite */
+.lg4{--ink:#1c1c1e;position:relative;min-height:100vh;min-height:100dvh;background:#fff;color:var(--ink);overflow:hidden;font-family:"Manrope","Segoe UI",system-ui,sans-serif}
+.lg4 svg{display:block}
+.lg4-photo{position:absolute;inset:0 auto 0 0;width:68%;clip-path:url(#lg4wave);background:linear-gradient(180deg,rgb(35 12 40/.2) 0%,rgb(35 12 40/.25) 45%,rgb(10 12 16/.88) 100%),url("/login-bg.jpg") 55% 40%/cover no-repeat}
+.lg4-dark{position:absolute;left:36%;top:38%;width:min(13vw,11rem);aspect-ratio:1;border-radius:50%;background:rgb(25 28 32/.85);transform:translateX(-50%)}
+.lg4-rings{position:absolute;left:0;bottom:0;height:62%;width:auto;opacity:.75}
+.lg4-slogan{position:absolute;left:0;top:50%;width:62%;margin:0;transform:translateY(-50%);padding:0 3rem;text-align:center;font-size:clamp(1.5rem,2.9vw,2.6rem);font-weight:800;line-height:1.12;letter-spacing:-.035em;color:#fff;text-shadow:0 3px 20px rgb(0 0 0/.35)}
+.lg4-top{position:absolute;top:1.6rem;right:clamp(1.5rem,5vw,4.5rem);display:flex;align-items:center;gap:.8rem;z-index:3}
+.lg4-logo{display:grid;place-items:center;width:2.9rem;height:2.9rem}.lg4-logo img,.lg4-logo svg{width:100%;height:100%;object-fit:contain}
+.lg4-brand{font-size:.78rem;font-weight:800;letter-spacing:.18em;color:var(--ink)}
+.lg4-main{position:relative;z-index:2;margin-left:62%;width:38%;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:4rem clamp(1.5rem,5vw,4.5rem) 4rem 3rem}
+.lg4-title{margin:0 0 2.2rem;font-size:clamp(2.4rem,4.2vw,3.6rem);font-weight:800;line-height:1.02;letter-spacing:-.05em}
+.lg4-form{display:flex;flex-direction:column;width:100%;max-width:21rem}
+.lg4-field{display:flex;flex-direction:column;gap:.45rem;margin:0 0 1.1rem}
+.lg4-field>span,.lg4-field label span{font-size:.92rem;font-weight:500}
+.lg4-field>label{margin:0}
+.lg4-field input{width:100%;height:2.9rem;padding:0 .95rem;border:1px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:.88rem;outline:0;transition:box-shadow .15s}
+.lg4-field input::placeholder{color:#8a8a90}
+.lg4-field input:focus{box-shadow:0 0 0 3px rgb(28 28 30/.14)}
+.lg4-pw{position:relative}.lg4-pw input{padding-right:2.8rem}.lg4-pw input[type=password]{letter-spacing:.18em}.lg4-pw input[type=password]::placeholder{letter-spacing:normal}
+.lg4-eye{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:2.3rem;height:2.3rem;padding:0;border:0;background:none;color:var(--ink);cursor:pointer}
+.lg4-eye svg{width:1.15rem;height:1.15rem}
+.lg4-meta{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:-.2rem 0 2.2rem;font-size:.78rem}
+.lg4-remember{display:flex;align-items:center;gap:.5rem;margin:0;cursor:pointer}
+.lg4-remember input{width:.95rem;height:.95rem;accent-color:var(--ink)}
+.lg4-forgot{border:0;background:none;padding:0;font:inherit;font-size:.78rem;color:var(--ink);cursor:pointer}.lg4-forgot:hover{text-decoration:underline}
+.lg4-help{margin:-1.4rem 0 1.4rem;padding:.6rem .8rem;border-radius:6px;background:#f1f1f3;font-size:.78rem;line-height:1.4}
+.lg4-go{height:2.9rem;border:0;border-radius:6px;background:var(--ink);color:#fff;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;transition:background .15s,transform .1s}
+.lg4-go:hover{background:#000}.lg4-go:active{transform:scale(.99)}.lg4-go:disabled{opacity:.65;cursor:progress}
+.lg4-go:focus-visible,.lg4-forgot:focus-visible,.lg4-eye:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.lg4-or{margin:.9rem 0 0;text-align:center;font-size:.78rem;color:#6f6f75}
+.lg4-deco{position:absolute;right:-6rem;bottom:-7rem;width:min(26rem,42vw);pointer-events:none;z-index:1}
+.login-error{margin:0 0 1.1rem;padding:.65rem .8rem;border-radius:6px;background:#fdecec;color:#a02323;border:1px solid #f1b9b9;font-size:.85rem;font-weight:600}
+@media(max-width:900px){
+  .lg4-photo{position:relative;inset:auto;width:100%;height:15rem;clip-path:polygon(0 0,100% 0,100% 88%,60% 100%,0 90%)}
+  .lg4-dark,.lg4-rings{display:none}
+  .lg4-slogan{top:0;height:15rem;width:100%;transform:none;display:grid;place-content:center;padding:0 1.5rem;font-size:1.6rem}
+  .lg4-top{top:.9rem;right:1rem}.lg4-brand{display:none}
+  .lg4-main{margin:0;width:100%;min-height:auto;padding:1.5rem 1.4rem 4rem}
+  .lg4-form{max-width:26rem}
+  .lg4-deco{width:15rem;right:-5rem;bottom:-6rem}
+}
+.lg4-photo{width:100%}
+.lg4-slogan{width:52%}
+.lg4-dark{left:30%}
+@media(max-width:900px){.lg4-photo{width:100%}.lg4-slogan{width:100%}}
+.lg4 label,.lg4 label span,.lg4 .lg4-remember span{color:var(--ink)!important;font-weight:500}
+.lg4 .lg4-field label span{font-size:.92rem}
+
+/* couleurs du logo : bleu #0878b8 / #0888c8, vert #68b848, bleu clair #b8c8e8, marine #2B1A2F */
+.lg4{--ink:#2B1A2F;--blue:#4B1E5E;--blue2:#7A3F95;--green:#E2B04F}
+.lg4-photo{background:linear-gradient(180deg,rgb(122 63 149/.28) 0%,rgb(55 19 63/.35) 50%,rgb(35 12 40/.9) 100%),url("/login-bg.jpg") 55% 40%/cover no-repeat}
+.lg4-dark{background:rgb(122 63 149/.88)}
+.lg4-slogan{text-shadow:0 3px 20px rgb(35 12 40/.5)}
+.lg4-title{color:var(--ink)}
+.lg4-brand{color:var(--ink)}
+.lg4-field input{border-color:var(--blue2);color:var(--ink)}
+.lg4-field input::placeholder{color:#a28aae}
+.lg4-field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(75 30 94/.2)}
+.lg4-eye{color:var(--blue)}
+.lg4-remember input{accent-color:var(--blue)}
+.lg4-forgot{color:var(--blue)!important;font-weight:600}
+.lg4 .lg4-remember span{color:var(--ink)!important}
+.lg4-help{background:#f4eaf8;color:var(--ink)}
+.lg4-go{background:linear-gradient(90deg,var(--blue),var(--blue2));box-shadow:0 10px 22px rgb(75 30 94/.28)}
+.lg4-go:hover{background:linear-gradient(90deg,#37133F,var(--blue));filter:none}
+.lg4-go:focus-visible,.lg4-forgot:focus-visible,.lg4-eye:focus-visible{outline-color:var(--green)}
+.lg4-or{color:#8b7894}
+.lg4-or::before{content:"";display:block;width:2.4rem;height:3px;margin:0 auto .7rem;border-radius:3px;background:var(--green)}
+.login-error{background:#fdecec}
+
+/* ===== Finitions : animations douces, bouton de chargement, secousse en cas d'erreur ===== */
+.lg4-sub{margin:-1.4rem 0 1.8rem;max-width:21rem;font-size:.9rem;line-height:1.5;color:#7D6B78}
+.lg4-copy{margin:2.2rem 0 0;font-size:.7rem;color:#b5a3bd;text-align:center}
+@keyframes lg4Up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes lg4Slide{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+@keyframes lg4Float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes lg4Spin{to{transform:rotate(360deg)}}
+@keyframes lg4Shake{10%,90%{transform:translateX(-2px)}20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-6px)}40%,60%{transform:translateX(6px)}}
+.lg4-photo{animation:lg4Slide .7s ease-out both}
+.lg4-slogan{animation:lg4Up .8s .15s ease-out both}
+.lg4-title{animation:lg4Up .6s .1s ease-out both}.lg4-sub{animation:lg4Up .6s .18s ease-out both}
+.lg4-form .lg4-field:nth-of-type(1){animation:lg4Up .6s .24s ease-out both}.lg4-form .lg4-field:nth-of-type(2){animation:lg4Up .6s .3s ease-out both}
+.lg4-meta{animation:lg4Up .6s .36s ease-out both}.lg4-go{animation:lg4Up .6s .42s ease-out both}
+.lg4-deco{animation:lg4Float 9s ease-in-out infinite}.lg4-dark{animation:lg4Float 11s ease-in-out infinite}
+.lg4-form.shake{animation:lg4Shake .45s}
+.lg4-go{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.6rem}
+.lg4-spin{display:none;width:1rem;height:1rem;border:2px solid rgb(255 255 255/.4);border-top-color:#fff;border-radius:50%;animation:lg4Spin .7s linear infinite}
+.lg4-go.busy .lg4-spin{display:inline-block}
+.lg4-go:disabled{opacity:.85}
+.login-error{animation:lg4Up .3s ease-out}
+.lg4-field input:hover{border-color:var(--blue)}
+@media(prefers-reduced-motion:reduce){.lg4 *,.lg4-photo,.lg4-slogan,.lg4-deco,.lg4-dark{animation:none!important}}
+@media(max-width:900px){.lg4-sub{margin-top:-1.2rem}}
+.lg4-copy{margin-top:1.4rem;align-self:flex-start}.lg4-or{text-align:left}.lg4-or::before{margin-left:0}
+
+/* logo : plus grand, police plus lisible */
+.lg4-top{top:1.4rem;gap:1rem}
+.lg4-logo{width:4.4rem;height:4.4rem}
+.lg4-brand{font-size:1.15rem;font-weight:800;letter-spacing:.14em;line-height:1.15;color:var(--ink)}
+@media(max-width:900px){
+  .lg4-top{top:.8rem;right:.9rem}
+  .lg4-logo{width:3.6rem;height:3.6rem;padding:.25rem;border-radius:.9rem;background:#fff;box-shadow:0 6px 18px rgb(35 12 40/.3)}
+}
+
+/* ===== Adaptation à toutes les tailles d'écran d'ordinateur (hauteur courte, grand écran, fenêtre étroite) ===== */
+@media(min-width:901px){
+  .lg4-main{padding-top:8.2rem;padding-bottom:3rem}                        /* le logo en haut ne recouvre jamais le titre */
+  .lg4-title{overflow-wrap:anywhere}
+}
+@media(min-width:901px) and (max-width:1150px){
+  .lg4-main{padding-left:2rem;padding-right:2rem}
+  .lg4-title{font-size:clamp(2rem,4.4vw,2.8rem)}
+  .lg4-top{right:1.5rem}.lg4-logo{width:3.6rem;height:3.6rem}.lg4-brand{font-size:.95rem}
+}
+@media(min-width:901px) and (max-height:780px){
+  .lg4-top{top:.9rem}.lg4-logo{width:3.2rem;height:3.2rem}.lg4-brand{font-size:.95rem}
+  .lg4-main{padding-top:5rem;padding-bottom:1.5rem}
+  .lg4-title{font-size:clamp(1.9rem,3.4vw,2.6rem);margin-bottom:1.2rem}
+  .lg4-sub{margin:-.7rem 0 1.2rem}
+  .lg4-field{margin-bottom:.8rem}.lg4-field input,.lg4-go{height:2.6rem}
+  .lg4-meta{margin-bottom:1.2rem}
+  .lg4-copy{margin-top:.8rem}.lg4-or::before{margin-bottom:.4rem}
+}
+@media(min-width:901px) and (max-height:620px){
+  .lg4-main{padding-top:4.4rem}
+  .lg4-title{font-size:1.8rem;margin-bottom:.8rem}
+  .lg4-sub{display:none}
+  .lg4-field{margin-bottom:.6rem;gap:.3rem}.lg4-field input,.lg4-go{height:2.4rem}
+  .lg4-meta{margin-bottom:.9rem}
+  .lg4-or::before,.lg4-copy{display:none}.lg4-or{margin-top:.6rem}
+}
+@media(min-width:1700px){
+  .lg4-main{padding-left:4rem}
+  .lg4-form,.lg4-sub{max-width:26rem}
+  .lg4-title{font-size:clamp(3.6rem,3.2vw,5.4rem);margin-bottom:2.6rem}
+  .lg4-field>span,.lg4-field label span{font-size:1.05rem!important}
+  .lg4-field input,.lg4-go{height:3.3rem;font-size:1rem;border-radius:8px}
+  .lg4-sub{font-size:1.05rem}
+  .lg4-meta,.lg4-forgot,.lg4-help{font-size:.92rem}.lg4-copy,.lg4-or{font-size:.85rem}
+  .lg4-logo{width:5.4rem;height:5.4rem}.lg4-brand{font-size:1.4rem}.lg4-top{top:2rem}
+  .lg4-slogan{font-size:clamp(2.6rem,3vw,4.6rem)}
+}
+@media(min-width:2300px){
+  .lg4-form,.lg4-sub{max-width:34rem}
+  .lg4-field input,.lg4-go{height:4rem;font-size:1.2rem}
+  .lg4-field>span,.lg4-field label span{font-size:1.25rem!important}
+  .lg4-sub{font-size:1.25rem}.lg4-meta,.lg4-forgot{font-size:1.05rem}.lg4-copy,.lg4-or{font-size:1rem}
+  .lg4-logo{width:6.6rem;height:6.6rem}.lg4-brand{font-size:1.7rem}
+}
+@media(min-width:901px) and (max-width:1150px){.lg4-deco{width:15rem;right:-5rem;bottom:-6rem}}
+@media(min-width:901px) and (max-height:780px){.lg4-deco{width:13rem;right:-4.5rem;bottom:-5.5rem}}
+@media(min-width:901px) and (max-height:620px){.lg4-deco{display:none}}
+
+/* alias pour les écrans internes (nouveau mot de passe…) */
+.lg4 h1{margin:0 0 2.2rem;font-size:clamp(2rem,3.6vw,3rem);font-weight:800;line-height:1.05;letter-spacing:-.04em;color:var(--ink)}
+.lg4 .sub{margin:-1.4rem 0 1.8rem;max-width:21rem;font-size:.9rem;line-height:1.5;color:#7D6B78}
+.lg4 form{display:flex;flex-direction:column;width:100%;max-width:21rem}
+.lg4 .field{display:flex;flex-direction:column;gap:.45rem;margin:0 0 1.1rem}.lg4 .field span{font-size:.92rem;font-weight:500;color:var(--ink)}
+.lg4 .field input{width:100%;height:2.9rem;padding:0 .95rem;border:1px solid var(--blue2);border-radius:6px;background:#fff;color:var(--ink);font:inherit;font-size:.88rem;outline:0}
+.lg4 .field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgb(75 30 94/.2)}
+.lg4 .btn{height:2.9rem;width:100%;border:0;border-radius:6px;background:linear-gradient(90deg,var(--blue),var(--blue2));color:#fff;font:inherit;font-size:.88rem;font-weight:700;cursor:pointer;box-shadow:0 10px 22px rgb(75 30 94/.28)}
+.lg4 .btn:disabled{opacity:.7}
+.lg4 .msg{margin:0 0 1.1rem;padding:.65rem .8rem;border-radius:6px;font-size:.85rem;font-weight:600}.lg4 .msg.err{background:#fdecec;color:#a02323;border:1px solid #f1b9b9}.lg4 .msg.ok{background:#f4eaf8;color:var(--ink)}
+.lg4-logo img{border-radius:12px}
