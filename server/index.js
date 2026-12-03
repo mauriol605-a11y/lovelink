@@ -280,6 +280,7 @@ app.put("/api/me", auth, h(async (req, res) => {
   let done = !!cur.profile_done;
   if (b.complete === true) {
     if (needsVerification(cur)) return err(res, 403, "Vérifie ton adresse e-mail pour continuer.", { need_verification: true });
+    if (!cur.profile_done && (cur.photos || []).length < 3) return err(res, 400, "Ajoute 3 photos pour terminer ton profil.");
     if (!birth) return err(res, 400, "Indique ta date de naissance.");
     if (!genre) return err(res, 400, "Indique ton genre.");
     if (!ville) return err(res, 400, "Indique ta localisation.");

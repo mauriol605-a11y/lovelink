@@ -589,3 +589,7 @@ button.chip:hover{border-color:var(--plum)}
 .al-steps i{width:34px;height:6px;border-radius:99px;background:rgba(255,255,255,.35);transition:background .3s}.al-steps i.on{background:#2F6BFF}
 .al-steps span{margin-left:6px;font:600 12px 'Inter',sans-serif;color:rgba(255,255,255,.85)}
 .al-pill .sel-pop.up{top:auto;bottom:calc(100% + 8px)}
+.al-photos3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.al-photos3 .al-ph{width:100%;height:auto;aspect-ratio:3/4;border-radius:18px;font-size:11px;gap:4px}
+.al-photos3 .al-ph.has{border-width:2px}
+.al-photonote{margin:-4px 0 4px;text-align:center;font:600 12px 'Inter',sans-serif;color:rgba(255,255,255,.85)}.al-photonote.bad{color:#ffb4a3}

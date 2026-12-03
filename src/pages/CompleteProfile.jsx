@@ -34,10 +34,11 @@ export default function CompleteProfile() {
     birth_date: !f.birth_date ? "Indique ta date de naissance." : age === null || f.birth_date > today() ? "Date de naissance invalide." : age < 18 ? "Il faut avoir 18 ans ou plus." : age > 99 ? "Date de naissance invalide." : "",
     genre: f.genre ? "" : "Indique ton genre.",
     cherche: f.cherche ? "" : "Indique qui tu souhaites rencontrer.",
+    photos: user.photos.length >= 3 ? "" : "Ajoute 3 photos pour continuer.",
     ville: f.ville ? "" : "Indique ta localisation.",
     envie: f.envie ? "" : "Indique ce que tu cherches.",
   };
-  const STEP_KEYS = { 1: ["birth_date", "genre", "cherche"], 2: ["ville", "envie"], 3: [] };
+  const STEP_KEYS = { 1: ["photos", "birth_date", "genre", "cherche"], 2: ["ville", "envie"], 3: [] };
   const step = f.step || 1;
   const show = (k) => (touched[k] ? errs[k] : "");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -67,7 +68,7 @@ export default function CompleteProfile() {
     if (step < 3) return goStep(step + 1); // page suivante
     // dernière page : on vérifie tout avant d'envoyer
     const bad = Object.keys(errs).find((k) => errs[k]);
-    if (bad) { setTouched({ birth_date: true, genre: true, cherche: true, ville: true, envie: true }); return goStep(STEP_KEYS[1].includes(bad) ? 1 : 2); }
+    if (bad) { setTouched({ photos: true, birth_date: true, genre: true, cherche: true, ville: true, envie: true }); return goStep(STEP_KEYS[1].includes(bad) ? 1 : 2); }
     setError(""); setBusy(true);
     try {
       const { step: _s, ...profile } = f;
@@ -80,7 +81,7 @@ export default function CompleteProfile() {
   }
 
   const photo = user.photos[0];
-  const TITLES = { 1: ["Parle-nous de toi", "Ta photo, ta date de naissance et ce que tu cherches."], 2: ["Où te trouves-tu ?", "Ta ville, ton quartier et un petit mot sur toi."], 3: ["Tes centres d'intérêt", "Choisis jusqu'à 8 passions pour trouver des profils qui te ressemblent."] };
+  const TITLES = { 1: ["Parle-nous de toi", "Tes 3 photos, ta date de naissance et ce que tu cherches."], 2: ["Où te trouves-tu ?", "Ta ville, ton quartier et un petit mot sur toi."], 3: ["Tes centres d'intérêt", "Choisis jusqu'à 8 passions pour trouver des profils qui te ressemblent."] };
   return (
     <AuthStage img="/photos/love-roses-p.jpg" onClose={step === 1 ? logout : () => goStep(step - 1)} title={TITLES[step][0]} lead={TITLES[step][1]}>
       <div className="al-steps" role="progressbar" aria-valuemin={1} aria-valuemax={3} aria-valuenow={step} aria-label={`Étape ${step} sur 3`}>
@@ -90,19 +91,21 @@ export default function CompleteProfile() {
         {step === 1 && (
           <>
             <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={addPhoto} />
-            <div className="al-photo">
-              {photo ? (
-                <div className="al-ph has" style={{ backgroundImage: `url(${photo.url})` }}>
-                  <button type="button" onClick={() => removePhoto(photo.id)} aria-label="Supprimer la photo"><Icon n="x" size={14} /></button>
-                </div>
-              ) : (
-                <button type="button" className="al-ph" onClick={() => file.current.click()} disabled={upBusy}>
-                  {upBusy ? <span className="spin" /> : <><Icon n="camera" size={30} /><span>Ajouter une photo</span></>}
-                </button>
-              )}
-              {photo && <button type="button" className="al-link" onClick={() => file.current.click()}>Ajouter une autre photo</button>}
-              {user.photos.length > 1 && <p className="al-subtitle" style={{ margin: 0, fontSize: 13 }}>{user.photos.length} photos ajoutées</p>}
+            <div className="al-photos3">
+              {[0, 1, 2].map((i) => {
+                const ph = user.photos[i];
+                return ph ? (
+                  <div key={ph.id} className="al-ph has" style={{ backgroundImage: `url(${ph.url})` }}>
+                    <button type="button" onClick={() => removePhoto(ph.id)} aria-label="Supprimer la photo"><Icon n="x" size={14} /></button>
+                  </div>
+                ) : (
+                  <button key={i} type="button" className="al-ph" onClick={() => file.current.click()} disabled={upBusy}>
+                    {upBusy && i === user.photos.length ? <span className="spin" /> : <><Icon n="camera" size={24} /><span>Photo {i + 1}</span></>}
+                  </button>
+                );
+              })}
             </div>
+            <p className={`al-photonote ${touched.photos && errs.photos ? "bad" : ""}`}>{errs.photos && touched.photos ? errs.photos : `${Math.min(user.photos.length, 3)}/3 photos obligatoires`}</p>
             <Pill icon="calendar" error={show("birth_date")}>
               <input type="date" aria-label="Date de naissance" max={eighteenYearsAgo()} min="1930-01-01" value={f.birth_date} onChange={set("birth_date")} onBlur={blur("birth_date")} />
             </Pill>
