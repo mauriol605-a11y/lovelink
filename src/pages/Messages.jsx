@@ -8,18 +8,24 @@ const EMOJIS = ["😊", "😂", "😍", "😘", "😉", "🥰", "😎", "🙈", 
 
 function List({ activeId }) {
   const { matches } = useData();
+  const [nonLus, setNonLus] = useState(false);
+  const liste = nonLus ? matches.filter((m) => m.unread > 0) : matches;
   return (
     <div className="convs">
-      <header className="pagebar"><h1>Messages</h1><span className="muted small">{matches.length} match{matches.length > 1 ? "s" : ""}</span></header>
+      <header className="pagebar"><h1>Messages</h1>
+        <button className="m-filter" onClick={() => setNonLus(!nonLus)} aria-pressed={nonLus}><Icon n="filter" size={19} /> {nonLus ? "Non lus" : "Tous"}</button>
+      </header>
       {matches.length === 0 && (
-        <div className="emptyview small">
-          <div className="empty-ic"><Icon n="chat" size={34} /></div>
+        <div className="emptyview d-empty">
+          <img className="d-empty-img" src="/img/messages-empty.webp" width="720" height="510" alt="" />
           <h2>Aucune conversation</h2>
-          <p>Quand vous avez un match, la discussion s'ouvre ici.</p>
-          <Link to="/app/decouvrir" className="btn">Découvrir</Link>
+          <p>Lorsque quelqu'un vous envoie un message, il apparaîtra ici.</p>
+          <div className="d-sep" aria-hidden="true"><i /><Icon n="heart" size={18} fill /><i /></div>
+          <Link to="/app/decouvrir" className="btn d-refresh"><Icon n="search" size={22} /> Découvrir des profils <Icon n="chev" size={18} /></Link>
         </div>
       )}
-      {matches.map((m) => (
+      {matches.length > 0 && liste.length === 0 && <p className="m-none">Aucun message non lu.</p>}
+      {liste.map((m) => (
         <Link key={m.id} to={`/app/messages/${m.id}`} className={`conv ${m.id === activeId ? "on" : ""}`}>
           <Avatar u={m} size={54} online={m.online} />
           <span className="grow"><strong>{m.pseudo}</strong><small className={m.unread ? "unread" : ""}>{m.last_body || "Nouveau match : dites bonjour !"}</small></span>

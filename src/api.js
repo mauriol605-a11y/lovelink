@@ -35,7 +35,7 @@ export const api = {
   reset: (token, password) => call("POST", "/api/auth/reset", { token, password }),
   updateMe: (b) => call("PUT", "/api/me", b),
   changePassword: (current, next) => call("PUT", "/api/me/password", { current, next }),
-  deleteAccount: (password) => call("DELETE", "/api/me", { password }),
+  deleteAccount: (password, confirm) => call("DELETE", "/api/me", { password, confirm }),
   addPhoto: (image) => call("POST", "/api/me/photos", { image }),
   deletePhoto: (id) => call("DELETE", `/api/me/photos/${id}`),
   // découverte

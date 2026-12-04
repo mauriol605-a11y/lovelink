@@ -117,7 +117,7 @@ function publicUser(u) {
   };
 }
 const privateUser = (u) => ({
-  ...publicUser(u), email_verified: u.email_verified !== false, nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
+  ...publicUser(u), google: !!u.google_id, email_verified: u.email_verified !== false, nom: u.nom, email: u.email, birth_date: u.birth_date, cherche: u.cherche,
   age_min: u.age_min, age_max: u.age_max, profile_done: !!u.profile_done, ...billingInfo(u),
 });
 
@@ -311,7 +311,9 @@ app.put("/api/me/password", auth, h(async (req, res) => {
 }));
 
 app.delete("/api/me", auth, h(async (req, res) => {
-  if (!checkPassword(String(req.body?.password || ""), req.user.pass_salt, req.user.pass_hash)) return err(res, 401, "Mot de passe incorrect.");
+  // Compte créé avec Google : pas de mot de passe connu de la personne, on demande de taper « SUPPRIMER ».
+  if (req.user.google_id) { if (String(req.body?.confirm || "").trim().toUpperCase() !== "SUPPRIMER") return err(res, 400, "Tapez SUPPRIMER pour confirmer."); }
+  else if (!checkPassword(String(req.body?.password || ""), req.user.pass_salt, req.user.pass_hash)) return err(res, 401, "Mot de passe incorrect.");
   const me = req.user._id;
   for (const p of req.user.photos || []) await removePhoto(p);
   await dropVerifFiles(await col.verifications.findOne({ user_id: me }));
@@ -403,15 +405,24 @@ app.get("/api/discover", auth, ready, h(async (req, res) => {
   }
   if (req.query.verifie === "1") filter.verified = true;
   const now = Date.now();
+  const onglet = req.query.onglet;
+  if (onglet === "ligne") filter.last_seen = { $gt: now - 2 * 60 * 1000 }; // même seuil que isOnline()
   const heartedMe = new Set((await col.swipes.find({ to_id: me._id, kind: "like", super: true }, { projection: { from_id: 1 } }).toArray()).map((x) => sid(x.from_id)));
   const rows = await col.users.find(filter).sort({ created_at: -1 }).limit(300).toArray();
   const favs = new Set((await col.favorites.find({ user_id: me._id }).toArray()).map((f) => sid(f.target_id)));
+  // Onglet « Populaires » : classés par nombre de likes reçus
+  const pop = new Map();
+  if (onglet === "populaires" && rows.length) {
+    const agg = await col.swipes.aggregate([{ $match: { to_id: { $in: rows.map((u) => u._id) }, kind: "like" } }, { $group: { _id: "$to_id", n: { $sum: 1 } } }]).toArray();
+    for (const a of agg) pop.set(sid(a._id), a.n);
+  }
   const list = rows
     .filter((u) => u.cherche === "tous" || (u.cherche === "hommes" && me.genre === "homme") || (u.cherche === "femmes" && me.genre === "femme"))
     .filter((u) => myAge >= u.age_min && myAge <= u.age_max)
     // Ordre : profils « boostés », puis ceux qui m'ont envoyé un coup de cœur, puis ma ville
     .sort((a, b) => {
       const score = (u) => ((u.boost_until || 0) > now ? 4 : 0) + (heartedMe.has(sid(u._id)) ? 2 : 0) + (u.ville === me.ville ? 1 : 0);
+      if (onglet === "populaires") return (pop.get(sid(b._id)) || 0) - (pop.get(sid(a._id)) || 0) || score(b) - score(a);
       return score(b) - score(a);
     })
     .slice(0, 80);

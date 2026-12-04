@@ -21,14 +21,24 @@ export default function Matches() {
 
   return (
     <section className="page">
-      <header className="pagebar"><h1>Mes Matchs <Icon n="heart" fill size={22} className="pink" /></h1></header>
+      <header className="pagebar"><h1>Mes Matchs <Icon n="heart" fill size={24} className="violet" /></h1></header>
+
+      <div className="d-tabs" role="tablist" aria-label="Mes rencontres">
+        <span className="d-tab on" role="tab" aria-selected="true"><Icon n="heart" fill size={17} /> Mes Matchs</span>
+        <Link to="/app/favoris" className="d-tab"><Icon n="star" size={17} /> Favoris</Link>
+      </div>
 
       {matches.length === 0 && (
-        <div className="emptyview">
-          <div className="empty-ic"><Icon n="heart" fill size={38} /></div>
-          <h2>Pas encore de match</h2>
-          <p>Aimez des profils : dès que l'envie est réciproque, votre match apparaît ici.</p>
-          <Link to="/app/decouvrir" className="btn">Découvrir des profils</Link>
+        <div className="emptyview d-empty">
+          <img className="d-empty-img" src="/img/matchs-empty.webp" width="740" height="440" alt="" />
+          <h2>Pas encore de <em>match</em></h2>
+          <p>Crée ton profil, découvre des personnes intéressantes et trouve ton match !</p>
+          <Link to="/app/decouvrir" className="btn d-refresh"><Icon n="search" size={22} /> Découvrir des profils <Icon n="chev" size={18} /></Link>
+          <Link to="/app/profil/modifier" className="d-tip">
+            <img src="/img/tip-bulb2.webp" width="64" height="74" alt="" />
+            <span><b>Astuce LoveLink</b><small>Complète ton profil avec une belle photo pour recevoir plus de matchs.</small></span>
+            <Icon n="chev" size={20} />
+          </Link>
         </div>
       )}
 

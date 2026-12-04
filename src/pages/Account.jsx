@@ -58,6 +58,12 @@ export function Security() {
   const [blocked, setBlocked] = useState(null);
   const [del, setDel] = useState({ open: false, password: "" });
   const [delBusy, setDelBusy] = useState(false);
+  // Lien direct depuis le menu Profil : « /app/securite#supprimer » ouvre la confirmation
+  useEffect(() => {
+    if (window.location.hash !== "#supprimer") return;
+    setDel({ open: true, password: "" });
+    setTimeout(() => document.getElementById("supprimer")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  }, []);
 
   useEffect(() => { api.blocks().then((d) => setBlocked(d.users)).catch(() => setBlocked([])); }, []);
 
@@ -73,7 +79,7 @@ export function Security() {
   const remove = async (e) => {
     e.preventDefault();
     setDelBusy(true);
-    try { await api.deleteAccount(del.password); setUser(null); nav("/", { replace: true }); } catch (er) { say(er.message); setDelBusy(false); }
+    try { await (user.google ? api.deleteAccount("", del.password) : api.deleteAccount(del.password)); setUser(null); nav("/", { replace: true }); } catch (er) { say(er.message); setDelBusy(false); }
   };
 
   return (
@@ -111,13 +117,15 @@ export function Security() {
         </ul>
       </div>
 
-      <div className="panel danger">
+      <div className="panel danger" id="supprimer">
         <h3>Supprimer mon compte</h3>
         <p className="muted small">Votre profil, vos photos, vos matchs et vos messages seront effacés définitivement.</p>
         {!del.open ? <button className="btn ghost dng" onClick={() => setDel({ open: true, password: "" })}>Supprimer mon compte</button> : (
           <form onSubmit={remove}>
-            <Field icon="lock" label="Confirmez avec votre mot de passe"><PasswordInput value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} autoComplete="current-password" /></Field>
-            <div className="row-btns"><button type="button" className="btn ghost" onClick={() => setDel({ open: false, password: "" })}>Annuler</button><Btn loading={delBusy} className="dng solid" disabled={!del.password}>Supprimer définitivement</Btn></div>
+            {user.google
+              ? <Field icon="lock" label="Tapez SUPPRIMER pour confirmer"><input value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} autoComplete="off" placeholder="SUPPRIMER" /></Field>
+              : <Field icon="lock" label="Confirmez avec votre mot de passe"><PasswordInput value={del.password} onChange={(e) => setDel({ ...del, password: e.target.value })} autoComplete="current-password" /></Field>}
+            <div className="row-btns"><button type="button" className="btn ghost" onClick={() => setDel({ open: false, password: "" })}>Annuler</button><Btn loading={delBusy} className="dng solid" disabled={user.google ? del.password.trim().toUpperCase() !== "SUPPRIMER" : !del.password}>Supprimer définitivement</Btn></div>
           </form>
         )}
       </div>

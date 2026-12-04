@@ -64,14 +64,14 @@ export default function Shell() {
 
       <div className="main">
         <header className="topbar">
-          <Link to="/app"><Logo size={32} /></Link>
-          <div className="topbar-r"><Bell /><Link to="profil"><Avatar u={user} size={38} ring /></Link></div>
+          <Link to="/app"><Logo size={34} /></Link>
+          <div className="topbar-r"><Bell /><Link to="profil"><Avatar u={user} size={38} className="topbar-av" /></Link></div>
         </header>
         {!subpage && !inChat && (user.on_trial || !user.premium) && (
           <Link to="/app/boutique" className={`trialbar ${user.premium ? "" : "ended"}`}>
-            <Icon n="star" fill size={16} />
+            <span className="trial-pill"><Icon n="star" fill size={15} />
             {user.premium ? `Essai gratuit : ${left} jour${left > 1 ? "s" : ""} restant${left > 1 ? "s" : ""}` : "Essai terminé : passez Premium pour revoir qui vous a liké"}
-            <Icon n="chev" size={14} />
+            <Icon n="chev" size={14} /></span>
           </Link>
         )}
         <main className="stage"><Outlet /></main>

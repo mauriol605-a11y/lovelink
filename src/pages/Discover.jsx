@@ -166,6 +166,7 @@ export default function Discover() {
   const [users, setUsers] = useState(null);
   const [ville, setVille] = useState("");
   const [envie, setEnvie] = useState("");
+  const [onglet, setOnglet] = useState("decouvrir");
   const [verifie, setVerifie] = useState(false);
   const [filters, setFilters] = useState(false);
   const [match, setMatch] = useState(null);
@@ -176,9 +177,9 @@ export default function Discover() {
   useEffect(() => {
     let alive = true;
     setUsers(null); setEmpty(false);
-    api.discover({ ville, envie, verifie: verifie ? "1" : "" }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
+    api.discover({ onglet, ville, envie, verifie: verifie ? "1" : "" }).then((d) => alive && setUsers(d.users)).catch((e) => { say(e.message); alive && setUsers([]); });
     return () => { alive = false; };
-  }, [ville, envie, verifie, round, say]);
+  }, [onglet, ville, envie, verifie, round, say]);
 
   const onSwipe = useCallback((u, kind, heart) => {
     api.swipe(u.id, kind, heart).then((d) => { if (d.match) setMatch(d.user); refresh(); if (heart) refreshUser(); }).catch((e) => say(e.message));
@@ -188,6 +189,14 @@ export default function Discover() {
 
   return (
     <section className="discover">
+      <div className="d-tabs" role="tablist" aria-label="Catégories">
+        {[["decouvrir", "Découvrir", "heart"], ["ligne", "En ligne", "users"], ["populaires", "Populaires", "flame"]].map(([k, label, ic]) => (
+          <button key={k} role="tab" aria-selected={onglet === k} className={`d-tab ${onglet === k ? "on" : ""}`} onClick={() => { setOnglet(k); setEmpty(false); }}>
+            <Icon n={ic} size={17} fill={onglet === k && ic === "heart"} /> {label}
+          </button>
+        ))}
+        <Link to="/app/favoris" className="d-tab"><Icon n="star" size={17} /> Favoris</Link>
+      </div>
       <div className="d-filters">
         <div className="chips"><button className={`chip ${verifie ? "on" : ""}`} onClick={() => setVerifie(!verifie)} aria-pressed={verifie}><Icon n="badge" size={15} /> Vérifiés</button></div>
         <button className="iconbtn" onClick={() => setFilters(true)} aria-label="Filtres de recherche"><Icon n="sliders" size={22} />{(ville || envie) && <span className="bell-dot" />}</button>
@@ -196,11 +205,17 @@ export default function Discover() {
       {users === null && <div className="radar"><span /><span /><span /><Avatar u={user} size={90} ring /><p>On cherche des personnes près de vous…</p></div>}
       {users && users.length > 0 && !empty && <Deck key={users.map((u) => u.id).join()} initial={users} onSwipe={onSwipe} onEmpty={onEmpty} onInfo={setInfo} />}
       {none && (
-        <div className="emptyview">
-          <div className="empty-ic"><Icon n="users" size={40} /></div>
-          <h2>Plus personne à découvrir</h2>
-          <p>Élargissez vos filtres ou ajustez votre tranche d'âge dans les paramètres. Revenez bientôt : dès que de nouveaux membres s'inscrivent, ils apparaissent ici.</p>
-          <button className="btn" onClick={() => { setVille(""); setEnvie(""); setVerifie(false); setRound((n) => n + 1); }}>Actualiser</button>
+        <div className="emptyview d-empty">
+          <img className="d-empty-img" src="/img/discover-empty.webp" width="660" height="450" alt="" />
+          <h2>Plus personne à <em>découvrir</em></h2>
+          <p>Profitez de votre moment ! Revenez plus tard pour découvrir de nouvelles personnes.</p>
+          <div className="d-sep" aria-hidden="true"><i /><Icon n="heart" size={18} fill /><i /></div>
+          <button className="btn d-refresh" onClick={() => { setVille(""); setEnvie(""); setVerifie(false); setOnglet("decouvrir"); setEmpty(false); setRound((n) => n + 1); }}><Icon n="search" size={22} /> Actualiser</button>
+          <Link to="/app/profil/modifier" className="d-tip">
+            <img src="/img/tip-bulb.webp" width="64" height="70" alt="" />
+            <span><b>Conseil</b><small>Complétez votre profil pour attirer plus de personnes !</small></span>
+            <Icon n="chev" size={20} />
+          </Link>
         </div>
       )}
 

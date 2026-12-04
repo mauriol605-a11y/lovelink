@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="110" height="110" viewBox="0 0 110 110">
   <g id="l"><path d="M20 55C20 25 40 10 55 5 70 20 62 48 40 62 31 62 20 60 20 55Z" fill="#f4e9d6"/>
-  <path d="M26 54C36 38 44 26 52 14" stroke="#2d6a4f" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>
+  <path d="M26 54C36 38 44 26 52 14" stroke="#6d562a" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>
   <use href="#l" transform="rotate(180 55 55) translate(0 0)"/>
-  <circle cx="92" cy="22" r="6" fill="#e0a030"/><circle cx="18" cy="92" r="6" fill="#e0a030"/>
-  <circle cx="92" cy="22" r="2.4" fill="#c8321f"/><circle cx="18" cy="92" r="2.4" fill="#c8321f"/>
+  <circle cx="92" cy="22" r="6" fill="#d59f3b"/><circle cx="18" cy="92" r="6" fill="#d59f3b"/>
+  <circle cx="92" cy="22" r="2.4" fill="#682385"/><circle cx="18" cy="92" r="2.4" fill="#682385"/>
 </svg>

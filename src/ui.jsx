@@ -2,18 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 const GRADS = [
-  "linear-gradient(135deg,#4B1E5E,#7A3F95)", "linear-gradient(135deg,#C4553A,#E2B04F)", "linear-gradient(135deg,#37133F,#C4553A)",
-  "linear-gradient(135deg,#2E5E4E,#C8963A)", "linear-gradient(135deg,#7A3F95,#C8963A)", "linear-gradient(135deg,#6B2D5C,#D6384F)",
+  "linear-gradient(135deg,#4B1E5E,#5E3072)", "linear-gradient(135deg,#6C2888,#DBAC56)", "linear-gradient(135deg,#32133F,#6C2888)",
+  "linear-gradient(135deg,#664F27,#C8963A)", "linear-gradient(135deg,#5E3072,#C8963A)", "linear-gradient(135deg,#522A63,#712690)",
 ];
-export const gradFor = (id) => GRADS[id % GRADS.length];
+// Les identifiants sont des chaînes hexadécimales : on en tire un nombre pour choisir la couleur.
+export const gradFor = (id) => { let h = 0; for (const c of String(id ?? "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return GRADS[h % GRADS.length]; };
 
 // ───── Logo : cœur en contour + maillon ─────
 export function LogoMark({ size = 36, light = false }) {
-  const body = light ? "#FBF5EC" : "#4B1E5E";
+  const body = light ? "#FBF6EC" : "#4B1E5E";
   return (
     <svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
       <path d="M20 34S5 25 5 14.500C5 9.800 8.600 6.500 12.800 6.500c3 0 5.400 1.500 7.200 4.200 1.800-2.700 4.200-4.200 7.200-4.200C31.400 6.500 35 9.800 35 14.500 35 25 20 34 20 34z" fill={body} />
-      <path d="M15.500 18.500l3-3a3.200 3.200 0 014.500 4.500l-1.200 1.200M24.500 21.500l-3 3a3.200 3.200 0 01-4.500-4.500l1.200-1.200" stroke="#E2B04F" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M15.500 18.500l3-3a3.200 3.200 0 014.500 4.500l-1.200 1.200M24.500 21.500l-3 3a3.200 3.200 0 01-4.500-4.500l1.200-1.200" stroke="#DBAC56" strokeWidth="2.2" strokeLinecap="round" />
     </svg>
   );
 }
@@ -93,19 +94,22 @@ const P = {
   sliders: "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4",
   bell: "M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21a2 2 0 004 0", home: "M3 11l9-8 9 8v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z",
   chat: "M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H10l-5 4v-4H4a1 1 0 01-1-1V6a1 1 0 011-1z",
-  gear: "M12 15a3 3 0 100-6 3 3 0 000 6zM12 2v3M12 19v3M2 12h3M19 12h3M4.900 4.900l2.100 2.100M17 17l2.100 2.100M4.900 19.100L7 17M17 7l2.100-2.100",
+  gear: "M10.3 4.300c.4-1.800 2.900-1.800 3.400 0a1.700 1.700 0 002.600 1.100c1.500-.9 3.300.8 2.400 2.400a1.700 1.700 0 001.100 2.600c1.800.4 1.800 2.900 0 3.400a1.700 1.700 0 00-1.100 2.600c.9 1.500-.8 3.300-2.400 2.400a1.700 1.700 0 00-2.600 1.100c-.4 1.800-2.900 1.800-3.400 0a1.700 1.700 0 00-2.600-1.100c-1.500.9-3.300-.8-2.400-2.400a1.700 1.700 0 00-1.100-2.600c-1.800-.4-1.800-2.900 0-3.400a1.700 1.700 0 001.100-2.600c-.9-1.500.8-3.300 2.400-2.400 1 .6 2.300.1 2.600-1.100zM9 12a3 3 0 106 0 3 3 0 00-6 0",
   shield: "M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6z", help: "M12 22a10 10 0 100-20 10 10 0 000 20zM9.100 9a3 3 0 015.800 1c0 2-3 3-3 3M12 17h.01",
   out: "M9 4H5a1 1 0 00-1 1v14a1 1 0 001 1h4M16 8l4 4-4 4M20 12H9", send: "M22 2L11 13M22 2l-7 20-4-9-9-4z", plus: "M12 5v14M5 12h14",
   pin: "M12 21s7-6 7-11a7 7 0 10-14 0c0 5 7 11 7 11zM12 12a2 2 0 100-4 2 2 0 000 4z", smile: "M12 22a10 10 0 100-20 10 10 0 000 20zM8 14s1.500 2 4 2 4-2 4-2M9 9h.01M15 9h.01",
   dots: "M12 5v.01M12 12v.01M12 19v.01", info: "M12 11v6M12 7v.01", edit: "M4 20h4L19 9l-4-4L4 16zM13.500 6.500l4 4",
   bolt: "M13 2L4 14h7l-1 8 9-12h-7z", gift: "M3 9h18v4H3zM5 13h14v8H5zM12 9v12M12 9S9 9 8.500 6.500 11 3 12 9zM12 9s3 0 3.500-2.500S13 3 12 9z",
   badge: "M12 2l2.400 2 3.100-.4 1 3 2.700 1.600-.9 3 .9 3-2.700 1.600-1 3-3.100-.4L12 22l-2.400-2-3.100.4-1-3L2.800 15.800l.9-3-.9-3L5.500 8.200l1-3 3.100.4zM8.500 12l2.500 2.500 4.500-5",
+  search: "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.300-4.300", flame: "M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z",
+  trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
+  filter: "M3 5h18l-7 8v6l-4-2v-4z", crown: "M3 8l4 4 5-7 5 7 4-4-2 11H5z",
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4", users: "M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6 7-6s7 2 7 6M17 3.100a4 4 0 010 7.800M22 21c0-3-1.500-5-4-5.700",
 };
-export function Icon({ n, size = 22, fill = false, className = "" }) {
-  const f = fill && (n === "heart" || n === "star");
+export function Icon({ n, size = 22, fill = false, className = "", style }) {
+  const f = fill && (n === "heart" || n === "star" || n === "crown");
   return (
-    <svg className={`ic ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
+    <svg className={`ic ${className}`} style={style} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"
       fill={f ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <path d={P[n]} />
     </svg>
